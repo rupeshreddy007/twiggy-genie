@@ -71,6 +71,8 @@ class ProfileOut(BaseModel):
     email: str | None
     address: str
     city: str
+    lat: float
+    lng: float
     diet: str
     allergens: list[str]
     budget: int | None
@@ -81,7 +83,7 @@ class ProfileOut(BaseModel):
 
 def profile_out(u: User) -> ProfileOut:
     return ProfileOut(
-        email=u.email, address=u.address, city=u.city, diet=u.diet, allergens=u.allergens,
+        email=u.email, address=u.address, city=u.city, lat=u.lat, lng=u.lng, diet=u.diet, allergens=u.allergens,
         budget=u.default_budget, language=u.language, has_password=u.password_hash is not None,
         has_google=u.google_sub is not None,
     )
@@ -261,6 +263,11 @@ class Paid(BaseModel):
 class PlaceIn(BaseModel):
     confirmation_id: str
     payment: Paid | None = None
+    delivery_note: str | None = Field(None, max_length=140)
+
+
+class CancelIn(BaseModel):
+    reason: str | None = Field(None, max_length=300)
 
 
 class PayIn(BaseModel):
@@ -317,7 +324,7 @@ async def start_payment(body: PayIn, user: Me, db: DB):
 @router.post("/orders", status_code=201)
 async def place(body: PlaceIn, user: Me, db: DB) -> OrderResult:
     if body.payment is None:
-        return await ordering.place_order(db, user, body.confirmation_id)
+        return await ordering.place_order(db, user, body.confirmation_id, note=body.delivery_note)
     paid = body.payment
     attempt = await db.scalar(
         select(Payment)
@@ -334,7 +341,9 @@ async def place(body: PlaceIn, user: Me, db: DB) -> OrderResult:
     attempt.status, attempt.payment_ref = "paid", paid.payment_id
     await db.commit()
     try:
-        return await ordering.place_order(db, user, body.confirmation_id, paid_ref=paid.payment_id)
+        return await ordering.place_order(
+            db, user, body.confirmation_id, paid_ref=paid.payment_id, note=body.delivery_note
+        )
     except Refusal as no:
         # Paid, but the order can't go through (the cart changed, the id ran out): money back.
         await db.rollback()
@@ -391,8 +400,8 @@ async def order(order_id: str, user: Me, db: DB) -> OrderResult:
 
 
 @router.post("/orders/{order_id}/cancel")
-async def cancel(order_id: str, user: Me, db: DB) -> OrderResult:
-    return await ordering.cancel_order(db, user, order_id)
+async def cancel(order_id: str, user: Me, db: DB, body: CancelIn | None = None) -> OrderResult:
+    return await ordering.cancel_order(db, user, order_id, body.reason if body else None)
 
 
 @router.get("/orders/{order_id}/events")

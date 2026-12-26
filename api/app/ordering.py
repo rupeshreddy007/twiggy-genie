@@ -29,6 +29,7 @@ from .models import (
     GroupSession,
     Order,
     OrderItem,
+    OrderRating,
     Restaurant,
     User,
 )
@@ -40,7 +41,9 @@ from .schemas import (
     CartRestaurant,
     CartResult,
     OrderLine,
+    OrderMap,
     OrderResult,
+    Point,
     PreviewResult,
     StatusAt,
 )
@@ -480,7 +483,8 @@ async def payable(db: AsyncSession, user: User, confirmation_id: str) -> int:
 
 
 async def place_order(
-    db: AsyncSession, user: User, confirmation_id: str, paid_ref: str | None = None
+    db: AsyncSession, user: User, confirmation_id: str, paid_ref: str | None = None,
+    note: str | None = None,
 ) -> OrderResult:
     conf, cart, r, lines, total = await _confirmed(db, user, confirmation_id)
     prep, travel = max(d.prep_minutes for _, d in lines), travel_for(user, r)[1]
@@ -495,6 +499,7 @@ async def place_order(
         preparing_at=preparing, out_at=out_at,
         delivered_at=out_at + timedelta(minutes=travel / settings.sim_speed),
         payment_method="online" if paid_ref else "cod", payment_ref=paid_ref,
+        delivery_note=" ".join((note or "").split())[:140] or None,
     )
     db.add(order)
     await db.flush()
@@ -534,6 +539,22 @@ def timeline(order: Order, at: datetime) -> list[StatusAt]:
     return steps
 
 
+def _map(order: Order, r: Restaurant, status: str, at: datetime) -> OrderMap | None:
+    home = order.address_snapshot
+    if home.get("lat") is None or home.get("lng") is None:
+        return None
+    rider = None
+    if status == "OUT_FOR_DELIVERY":
+        ride = (order.delivered_at - order.out_at).total_seconds() or 1
+        done = min(1.0, max(0.0, (at - order.out_at).total_seconds() / ride))
+        rider = Point(lat=r.lat + (home["lat"] - r.lat) * done,
+                      lng=r.lng + (home["lng"] - r.lng) * done)
+    return OrderMap(
+        restaurant=Point(lat=r.lat, lng=r.lng), home=Point(lat=home["lat"], lng=home["lng"]),
+        out_at=order.out_at, arrives_at=order.delivered_at, rider=rider,
+    )
+
+
 def _payment_status(order: Order, status: str) -> str:
     if order.payment_method == "online":
         if status != "CANCELLED":
@@ -562,6 +583,9 @@ async def _describe_order(db: AsyncSession, order: Order) -> OrderResult:
         total=order.total, eta_min=order.eta_min, eta_remaining_min=remaining,
         delivery_address=order.address_snapshot["text"], placed_at=order.placed_at,
         cancelled_at=order.cancelled_at, can_cancel=status in ("PLACED", "ACCEPTED"),
+        cancel_reason=order.cancel_reason, delivery_note=order.delivery_note,
+        map=_map(order, r, status, at),
+        rating=await db.scalar(select(OrderRating.stars).where(OrderRating.order_id == order.id)),
         payment_method=order.payment_method, payment_status=_payment_status(order, status),
         timeline=steps,
     )

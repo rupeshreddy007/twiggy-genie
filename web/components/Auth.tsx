@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { ALLERGENS, api, CITIES, DIETS, type Profile, rs } from "@/lib/api";
 import { photo } from "@/lib/dishes";
+import { Connections } from "./Connections";
 import { Knows } from "./Genie";
+import { PinMap } from "./Map";
 import { Icon, Orb } from "./ui";
 
 type Rules = Pick<Profile, "diet" | "allergens" | "city" | "address" | "budget"> & { lat?: number; lng?: number };
@@ -46,6 +48,15 @@ function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => 
   const toggle = (a: string) =>
     set({ allergens: value.allergens.includes(a) ? value.allergens.filter((x) => x !== a) : [...value.allergens, a] });
   const budget = value.budget ?? 0;
+  const [pinNote, setPinNote] = useState("");
+  // A moved pin is checked the same way as "use my location": it must fall in a city we serve.
+  async function movePin(p: { lat: number; lng: number }) {
+    try {
+      const r = await api<{ serviceable: boolean; city: string | null; message?: string }>("location", "POST", p);
+      if (r.serviceable && r.city) { set({ city: r.city, lat: p.lat, lng: p.lng }); setPinNote("Pin moved. Check the address below still matches."); }
+      else { set({ lat: value.lat, lng: value.lng }); setPinNote(r.message ?? "We don't deliver there yet."); }
+    } catch (e) { setPinNote((e as Error).message); }
+  }
   return (
     <>
       <div role="group" aria-label="I eat">
@@ -75,6 +86,12 @@ function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => 
       <div>
         <span className="label">Where to deliver</span>
         <LocateButton onFound={set} />
+        {value.lat !== undefined && value.lng !== undefined && (
+          <>
+            <PinMap at={{ lat: value.lat, lng: value.lng }} onMove={movePin} />
+            <p className="mut small" role="status" style={{ marginTop: 6 }}>{pinNote || "Drag the pin, or tap the map, to the exact spot."}</p>
+          </>
+        )}
       </div>
       <div>
         <label className="label" htmlFor="city">City</label>
@@ -295,8 +312,8 @@ function Security({ profile, onLogout }: { profile: Profile; onLogout: () => voi
   );
 }
 
-export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }: {
-  profile: Profile; onSaved: (p: Profile) => void; onLogout: () => void; onLanguage: () => void; onTheme: () => void;
+export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme, onHelp }: {
+  profile: Profile; onSaved: (p: Profile) => void; onLogout: () => void; onLanguage: () => void; onTheme: () => void; onHelp: () => void;
 }) {
   const [rules, setRules] = useState<Rules>(profile);
   const [message, setMessage] = useState("");
@@ -327,6 +344,7 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
         <hr className="rule" />
         <div className="between"><span>Genie speaks</span><button className="pill" onClick={onLanguage}>{profile.language === "en" ? "English" : "Hinglish"}</button></div>
         <div className="between"><span>Light or dark</span><button className="pill" onClick={onTheme}>Switch</button></div>
+        <div className="between"><span>Problem with an order, or a question?</span><button className="pill" onClick={onHelp}>Help and support</button></div>
         <hr className="rule" />
         <div className="stack">
           <h2 style={{ fontSize: 20 }}>What Genie may do</h2>
@@ -337,6 +355,8 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
         </div>
         <hr className="rule" />
         <Knows />
+        <hr className="rule" />
+        <Connections />
         <hr className="rule" />
         <div className="stack">
           <h2 style={{ fontSize: 20 }}>Use Twiggy from another assistant</h2>

@@ -5,7 +5,9 @@ import { allergenName, api, ApiError, type Cart, chat, DIETS, type GroupState, t
 import { ProfilePage, SignIn } from "./Auth";
 import { CartPanel, Checkout, DishList, OrdersPage, PreviewCard, SearchPage, Tracker } from "./Food";
 import { Companion, type Guide } from "./Genie";
+import { resumeAfterLogin } from "./Connections";
 import { HostGroup, saveLink } from "./Group";
+import { HelpSheet, type HelpTopic } from "./Help";
 import { HomePage, MenuPage } from "./Home";
 import { Icon, Orb, Sheet } from "./ui";
 
@@ -90,6 +92,8 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [checkout, setCheckout] = useState<false | "cod" | "online">(false);
   const [canPayOnline, setCanPayOnline] = useState(false);
+  const [help, setHelp] = useState<{ order?: Order; topic?: HelpTopic } | null>(null);
+  const [ordersKey, setOrdersKey] = useState(0);
   const [swap, setSwap] = useState<(() => Promise<void>) | null>(null);
   const [toast, setToast] = useState("");
   const [group, setGroup] = useState<GroupState | null>(null);
@@ -161,7 +165,7 @@ export default function App() {
 
   useEffect(() => {
     api<Profile>("profile").then(
-      (p) => { setProfile(p); refreshCart(); recall(); refreshGroup(); api<PayOptions>("pay").then((o) => setCanPayOnline(o.online)).catch(() => {}); },
+      (p) => { resumeAfterLogin(); setProfile(p); refreshCart(); recall(); refreshGroup(); api<PayOptions>("pay").then((o) => setCanPayOnline(o.online)).catch(() => {}); },
       (e: ApiError) => (e.status === 401 ? setProfile(null) : setOffline(e.message)),
     );
   }, [refreshCart]);
@@ -276,6 +280,7 @@ export default function App() {
 
   /** Genie wants to show something: go there, then let him fly over and point. */
   function show(e: Shown) {
+    if (e.place === "help") return setHelp({});
     if (e.place === "cart") {
       setTimeout(() => {
         const side = document.querySelector<HTMLElement>("aside.side");
@@ -344,7 +349,7 @@ export default function App() {
     return (
       <div className="shell">
         <header className="top"><div className="between"><span className="logo">twiggy</span><button className="pill icon" aria-label="Switch light and dark" onClick={flipTheme}><Icon name="sun" size={18} /></button></div></header>
-        <main className="main"><SignIn onDone={(p) => { setProfile(p); refreshCart(); }} /></main>
+        <main className="main"><SignIn onDone={(p) => { resumeAfterLogin(); setProfile(p); refreshCart(); }} /></main>
       </div>
     );
   }
@@ -394,8 +399,8 @@ export default function App() {
           {view === "home" && <HomePage rules={rules} copy={copy} cart={cart} onAdd={add} onAsk={send} onOpen={openMenu} onCuisine={(c) => setView("search", c)} onRules={() => setView("profile")} onReorder={reorder} />}
           {view === "menu" && <MenuPage key={detail} id={detail} cart={cart} onAdd={add} friends={group?.restaurant_id === detail ? group.people.length - 1 : null} onGroup={() => (group?.restaurant_id === detail ? setGroupOpen(true) : startGroup(detail))} onBack={() => (history.length > 1 ? history.back() : setView("home"))} onAsk={send} />}
           {view === "search" && <SearchPage key={detail} start={detail} cart={cart} onAdd={add} onOpen={openMenu} />}
-          {view === "orders" && <OrdersPage onReorder={reorder} onBrowse={() => setView("home")} />}
-          {view === "profile" && <ProfilePage profile={profile} onLogout={logout} onLanguage={flipLanguage} onTheme={flipTheme} onSaved={(p) => { setProfile(p); refreshCart(); setView("home"); setToast("Saved your food rules"); }} />}
+          {view === "orders" && <OrdersPage key={ordersKey} onReorder={reorder} onBrowse={() => setView("home")} onHelp={(order, topic) => setHelp({ order, topic })} />}
+          {view === "profile" && <ProfilePage profile={profile} onHelp={() => setHelp({})} onLogout={logout} onLanguage={flipLanguage} onTheme={flipTheme} onSaved={(p) => { setProfile(p); refreshCart(); setView("home"); setToast("Saved your food rules"); }} />}
           {showCart && (
             <button className="cartbar between" onClick={() => setCartOpen(true)}><span className="cut">{count} {count === 1 ? "item" : "items"} · {cart!.restaurant?.name}</span><span style={{ whiteSpace: "nowrap" }}>{rs(cart!.total)} · View cart</span></button>
           )}
@@ -423,7 +428,7 @@ export default function App() {
                 {t.me && <div className="me rise">{t.me}</div>}
                 <Steps steps={t.steps} busy={t.busy} />
                 {t.noted?.map((n) => <div key={n.id} className="note rise"><Icon name="spark" size={16} /><span>I&apos;ll remember: <b>{n.text}</b></span><button onClick={() => forget(n.id)}>Forget</button></div>)}
-                {t.order && <Tracker order={t.order} />}
+                {t.order && <Tracker order={t.order} onHelp={(order, topic) => setHelp({ order, topic })} />}
                 {t.preview && (
                   <PreviewCard preview={t.preview} second={t.second} live={waiting && i === lastCard && !t.busy} busy={busy}
                     onConfirm={() => send("", "button")} onDecline={() => send("No")}
@@ -449,6 +454,12 @@ export default function App() {
         </div>
       </Companion>
       {cartOpen && <Sheet title="Your cart" onClose={() => setCartOpen(false)}>{cartBody}</Sheet>}
+      {help && (
+        <HelpSheet order={help.order} topic={help.topic} onClose={() => setHelp(null)} onChange={(o) => {
+          setTurns((all) => all.map((t) => (t.order?.order_id === o.order_id ? { ...t, order: o } : t)));
+          setOrdersKey((k) => k + 1);
+        }} />
+      )}
       {groupOpen && group && (
         <HostGroup group={group} onClose={() => setGroupOpen(false)} onRenew={() => startGroup(group.restaurant_id)}
           onChange={(g) => { setGroup(g); refreshCart(); }} />

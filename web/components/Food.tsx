@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { allergenName, api, ApiError, type Cart, CUISINES, type Dish, mine, payLine, type PayOptions, type Order, type Preview, type Restaurant, rs, why } from "@/lib/api";
 import { type Group, photo, sizeName } from "@/lib/dishes";
+import { type HelpTopic, Stars } from "./Help";
+import { LiveMap } from "./Map";
 import { Icon, Sheet, Stepper } from "./ui";
+
+export type AskHelp = (order: Order, topic?: HelpTopic) => void;
 
 export type AddDish = (d: { dish_id: string }, quantity?: number, mode?: "add" | "set") => Promise<void>;
 
@@ -222,6 +226,7 @@ export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => vo
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<PayOptions | null>(null);
   const [method, setMethod] = useState<"cod" | "online">("cod");
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     api<Preview>("orders/preview", "POST", {}).then(
@@ -250,7 +255,7 @@ export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => vo
     setBusy(true);
     setError("");
     try {
-      if (method === "cod") return onPlaced(await api<Order>("orders", "POST", { confirmation_id: id }));
+      if (method === "cod") return onPlaced(await api<Order>("orders", "POST", { confirmation_id: id, delivery_note: note || null }));
       // Online: the server checks the confirmation, the provider takes the money, and only
       // then is the order placed, with the provider's signature as proof.
       const start = await api<{ order_id: string; amount: number; currency: string; key_id: string }>("payments", "POST", { confirmation_id: id });
@@ -262,7 +267,7 @@ export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => vo
         handler: async (paid: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
           try {
             onPlaced(await api<Order>("orders", "POST", {
-              confirmation_id: id,
+              confirmation_id: id, delivery_note: note || null,
               payment: { order_id: paid.razorpay_order_id, payment_id: paid.razorpay_payment_id, signature: paid.razorpay_signature },
             }));
           } catch (e) { refused(e); }
@@ -277,6 +282,11 @@ export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => vo
       {error && <p className="err" role="alert">{error}</p>}
       {preview && (
         <PreviewCard preview={preview} second={second} live busy={busy} online={method === "online"} onConfirm={confirm} onDecline={onClose}>
+          <div className="stack" style={{ gap: 8 }}>
+            <label className="mut small" htmlFor="ridernote">Note for the rider (optional)</label>
+            <div className="wrap">{["Leave at the door", "Don't ring the bell", "Call when you arrive"].map((n) => <button key={n} type="button" className="pill" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={note === n} onClick={() => setNote(note === n ? "" : n)}>{n}</button>)}</div>
+            <input id="ridernote" className="field" style={{ minHeight: 44 }} maxLength={140} placeholder="Gate code, landmark, floor" value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
           {options?.online ? (
             <div role="radiogroup" aria-label="How to pay" className="stack" style={{ gap: 8 }}>
               <span className="mut small">How to pay</span>
@@ -286,7 +296,7 @@ export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => vo
                 </button>
               ))}
             </div>
-          ) : undefined}
+          ) : <div className="between small"><span className="mut">Payment</span><span>Pay the rider, cash or UPI</span></div>}
         </PreviewCard>
       )}
     </Sheet>
@@ -319,9 +329,9 @@ function Road({ progress, moving }: { progress: number; moving: boolean }) {
   );
 }
 
-export function Tracker({ order: initial, onChange }: { order: Order; onChange?: (o: Order) => void }) {
+export function Tracker({ order: initial, onChange, onHelp }: { order: Order; onChange?: (o: Order) => void; onHelp: AskHelp }) {
   const [order, setOrder] = useState(initial);
-  const [error, setError] = useState("");
+  useEffect(() => setOrder(initial), [initial]);
   const finished = order.status === "DELIVERED" || order.status === "CANCELLED";
 
   useEffect(() => {
@@ -350,7 +360,8 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
         </div>
         {!finished && <div style={{ textAlign: "center", flexShrink: 0 }}><b style={{ fontSize: 32, lineHeight: 1 }}>{order.eta_remaining_min}</b><div className="mut small">min left</div></div>}
       </div>
-      {!finished && <Road progress={order.status === "OUT_FOR_DELIVERY" ? 1 - order.eta_remaining_min / Math.max(ride.current, 1) : 0} moving={order.status === "OUT_FOR_DELIVERY"} />}
+      {!finished && order.map && <LiveMap from={order.map.restaurant} to={order.map.home} outAt={order.map.out_at} arrivesAt={order.map.arrives_at} moving={order.status === "OUT_FOR_DELIVERY"} />}
+      {!finished && !order.map && <Road progress={order.status === "OUT_FOR_DELIVERY" ? 1 - order.eta_remaining_min / Math.max(ride.current, 1) : 0} moving={order.status === "OUT_FOR_DELIVERY"} />}
       {order.status !== "CANCELLED" && (
         <ol className="stages" aria-label="Genie is on it">
           {STAGES.map(([k, name], i) => (
@@ -363,23 +374,22 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
       )}
       <div className="small">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</div>
       <div className="row small" data-pay={order.payment_status}><Icon name="bag" size={16} /><span>{payLine(order)}</span></div>
-      {error && <p className="err" role="alert">{error}</p>}
-      {order.can_cancel && (
-        <button className="pill" onClick={async () => {
-          try { const o = await api<Order>(`orders/${order.order_id}/cancel`, "POST", {}); setOrder(o); onChange?.(o); }
-          catch (e) { setError((e as Error).message); }
-        }}>Cancel order</button>
-      )}
+      {order.delivery_note && <div className="mut small">Note for the rider: {order.delivery_note}</div>}
+      <div className="wrap">
+        {order.can_cancel && <button className="pill" style={{ flex: 1 }} onClick={() => onHelp(order, "cancel")}>Cancel order</button>}
+        <button className="pill" style={{ flex: 1 }} onClick={() => onHelp(order)}>Get help</button>
+      </div>
     </div>
   );
 }
 
-export function OrdersPage({ onReorder, onBrowse }: { onReorder: (o: Order) => void; onBrowse: () => void }) {
+export function OrdersPage({ onReorder, onBrowse, onHelp }: { onReorder: (o: Order) => void; onBrowse: () => void; onHelp: AskHelp }) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { api<Order[]>("orders").then(setOrders, (e) => setError(e.message)); }, []);
   const live = (o: Order) => o.status !== "DELIVERED" && o.status !== "CANCELLED";
-  const done = (next: Order) => { if (!live(next)) setOrders((all) => all?.map((o) => (o.order_id === next.order_id ? next : o)) ?? null); };
+  const swap = (next: Order) => setOrders((all) => all?.map((o) => (o.order_id === next.order_id ? next : o)) ?? null);
+  const done = (next: Order) => { if (!live(next)) swap(next); };
   return (
     <div className="scroll">
       <div className="page stack" style={{ gap: 16 }}>
@@ -387,7 +397,7 @@ export function OrdersPage({ onReorder, onBrowse }: { onReorder: (o: Order) => v
         {error && <p className="err" role="alert">{error}</p>}
         {!orders && !error && <div className="bone" style={{ height: 220 }} />}
         {orders?.length === 0 && <div className="home" style={{ minHeight: 300 }}><Icon name="orders" size={34} /><p className="mut">No orders yet. Your first one will show up here.</p><button className="pill" onClick={onBrowse}>See what&apos;s nearby</button></div>}
-        {orders?.filter(live).map((o) => <Tracker key={o.order_id} order={o} onChange={done} />)}
+        {orders?.filter(live).map((o) => <Tracker key={o.order_id} order={o} onChange={done} onHelp={onHelp} />)}
         {orders?.filter((o) => !live(o)).map((o) => (
           <article key={o.order_id} className="card stack">
             <div className="row">
@@ -396,7 +406,21 @@ export function OrdersPage({ onReorder, onBrowse }: { onReorder: (o: Order) => v
               <span className={`tag${o.status === "CANCELLED" ? " stop" : ""}`}>{o.status === "CANCELLED" ? "Cancelled" : "Delivered"}</span>
             </div>
             <p className="small">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
-            <div className="between"><b>{rs(o.total)}</b><button className="pill" onClick={() => onReorder(o)}><Icon name="again" size={16} />Order again</button></div>
+            {o.status === "DELIVERED" && <Stars order={o} onRated={swap} />}
+            <details>
+              <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Order details</summary>
+              <dl className="facts" style={{ marginTop: 10 }}>
+                {o.items.map((i) => <div key={i.dish_id} style={{ display: "contents" }}><dt>{i.quantity} × {i.name}</dt><dd>{rs(i.unit_price * i.quantity)}</dd></div>)}
+                <dt>Delivery and fees</dt><dd>None</dd>
+                <dt><b style={{ color: "var(--fg)" }}>Total</b></dt><dd><b>{rs(o.total)}</b></dd>
+                <dt>Payment</dt><dd>{payLine(o)}</dd>
+                <dt>Delivered to</dt><dd>{o.delivery_address}</dd>
+                {o.delivery_note && <><dt>Note for the rider</dt><dd>{o.delivery_note}</dd></>}
+                {o.cancel_reason && <><dt>Cancelled because</dt><dd>{o.cancel_reason}</dd></>}
+                <dt>Order number</dt><dd>{o.order_id.replace("ord_", "#")}</dd>
+              </dl>
+            </details>
+            <div className="between"><b>{rs(o.total)}</b><span className="row"><button className="pill" onClick={() => onHelp(o)}>Help</button><button className="pill" onClick={() => onReorder(o)}><Icon name="again" size={16} />Order again</button></span></div>
           </article>
         ))}
       </div>

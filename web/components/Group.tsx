@@ -85,6 +85,8 @@ export function HostGroup({ group, onChange, onClose, onRenew }: {
               <button className="primary" style={{ flex: 1 }} onClick={share}><Icon name="go" size={18} />Share link</button>
               <button className="pill" onClick={async () => { await navigator.clipboard.writeText(link).then(() => setNote("Link copied"), () => setNote("Copy the link from the box above.")); }}>Copy</button>
             </div>
+            <a className="pill" href={link} target="_blank" rel="noreferrer">Add dishes for someone who is with you</a>
+            <p className="mut small">Ordering for a parent or a guest? Open the link yourself, enter their name and what they eat, and pick their dishes. Your own food rules stay as they are.</p>
             <p className="mut small">Works for {left(group.expires_at)} more. Anyone with the link can add dishes, so send it only to people you trust.</p>
           </>
         ) : (

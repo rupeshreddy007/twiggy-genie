@@ -2,6 +2,8 @@ export type Profile = {
   email: string | null;
   address: string;
   city: string;
+  lat: number;
+  lng: number;
   diet: string;
   allergens: string[];
   budget: number | null;
@@ -77,6 +79,10 @@ export type Order = {
   delivery_address: string;
   placed_at: string;
   can_cancel: boolean;
+  cancel_reason?: string | null;
+  map?: { restaurant: { lat: number; lng: number }; home: { lat: number; lng: number }; out_at: string; arrives_at: string } | null;
+  delivery_note?: string | null;
+  rating?: number | null;
   payment_method?: "cod" | "online";
   payment_status?: "due" | "paid" | "refunded" | "refund_pending" | "not_charged";
   timeline: { status: string; at: string }[];
@@ -153,6 +159,7 @@ export async function chat(
   }
 }
 
+export type Ticket = { ticket_id: string; order_id: string | null; kind: string; message: string; items: string[]; status: "open" | "resolved"; reply: string; created_at: string };
 export type PayOptions = { cod: boolean; online: boolean; key_id: string | null };
 /** One line on how an order is being paid, for the order card. */
 export function payLine(o: Order): string {

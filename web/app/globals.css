@@ -287,3 +287,16 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
 .payway i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--mut); flex-shrink: 0; }
 .payway.on { border-color: var(--solid); }
 .payway.on i { border: 6px solid var(--solid); }
+.starbtn { width: 40px; height: 44px; display: grid; place-items: center; color: var(--line); }
+.starbtn svg { fill: currentColor; }
+.starbtn.on { color: #e8a317; }
+textarea.field { font: inherit; resize: vertical; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.facts dt { color: var(--mut); }
+.facts dd { text-align: right; overflow-wrap: anywhere; }
+.map { margin-top: 8px; height: 220px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); z-index: 0; background: var(--line); }
+.map.live { height: 190px; }
+.mappin { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); background: #c41255; }
+.mappin.food { background: #17131f; }
+.mappin.rider { background: #0b7a43; transition: none; }
+.leaflet-container { font: inherit; }

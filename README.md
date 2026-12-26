@@ -91,7 +91,34 @@ The suite talks to a real server over HTTP with the official MCP client. It cove
 - **Pay on delivery** is always available: cash or UPI to the rider. Orders placed through MCP or by a yes in chat use it.
 - **Pay online** appears when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. The order is placed only after the server verifies Razorpay's signature, and still needs a valid confirmation id; paying can't place an order by itself. A large or over-budget order must get its second yes before a payment can start. If the cart changed while paying, the payment is refunded and nothing is ordered. Cancelling a paid order refunds it.
 - Card and UPI details go to Razorpay only. This server stores the payment's reference number.
-- Deliveries and restaurants are still simulated: no rider or kitchen exists.
+- **Maps:** the location form shows a map with a pin you can drag or tap to the exact spot. An order in progress shows a live map with the restaurant, your address and the rider. Maps use Leaflet with OpenStreetMap tiles, so no key is needed.
+- Deliveries and restaurants are still simulated: no rider or kitchen exists. The rider on the map moves in a straight line between the two points, timed by the order's schedule; it is not GPS and does not follow roads.
+
+## ChatGPT and WhatsApp
+
+**ChatGPT (and any MCP client that signs in with OAuth).** ChatGPT accepts MCP servers that use OAuth or no login, not pasted tokens, so the server also speaks OAuth 2.1:
+
+- Discovery at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`; a 401 from `/mcp` points to them.
+- Apps register themselves (`POST /oauth/register`), PKCE with S256 is required, access tokens last an hour and refresh tokens rotate.
+- The person is sent to the web app's `/connect` page to log in and allow or refuse. An allowed app can search, fill the cart, and place, track and cancel orders under the same rules as everything else. It can't change food rules, the address or the password. Connected apps are listed, and can be disconnected, under You.
+- To connect: deploy, set `PUBLIC_URL` (the API) and `WEB_URL` (the site), then in ChatGPT add a custom MCP server with the address `PUBLIC_URL/mcp` and authentication "OAuth". Pasted bearer tokens keep working for Claude Desktop, Cursor and the tests.
+
+**WhatsApp.** WhatsApp can't speak MCP, so it is a second front door to Genie through Meta's Cloud API:
+
+- Meta delivers messages to `PUBLIC_URL/api/whatsapp/webhook`. Each delivery's signature is checked with the app secret, and repeats are ignored.
+- A person links their number from You → Connect WhatsApp: the app shows a 6-digit code to send to the Twiggy number. Only a hash of the number and its last four digits are stored.
+- Messages go through the same Genie and MCP tools. An order preview arrives with "Confirm order" and "Not yet" buttons; nothing is placed without that yes, and large orders ask twice. Orders by WhatsApp are pay-on-delivery.
+- Set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_NUMBER`. Genie only replies to messages, so no message templates are needed.
+
+## Help after ordering
+
+- **Help screen** on every order card and under You: where is my order, cancel, a missing or wrong dish, food quality, payment or refund, something else, plus common questions and the person's past reports.
+- **Cancel** asks for a reason and states the rule first: free until the kitchen starts, with a refund if it was paid online. After that it explains why it can't be cancelled.
+- **Reports** (`POST /api/issues`) are stored for a person at Twiggy to answer. A missing-dish or quality report is accepted only for a delivered order, for 48 hours. A report never refunds or changes an order by itself, and there is no support console yet: replies are written to the `support_tickets` table.
+- **Ratings:** 1 to 5 stars on a delivered order, changeable.
+- **Order details:** bill, payment, address, note for the rider, cancel reason and order number.
+- **Note for the rider** at checkout ("Leave at the door").
+- **Genie** tracks and cancels on request, and opens the help screen for problems. He can't refund or promise compensation.
 
 ## Accounts
 

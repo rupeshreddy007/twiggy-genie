@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: twiggy, POSTGRES_PASSWORD: twiggy, POSTGRES_DB: twiggy }
+    ports: ["5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "twiggy"], interval: 2s, retries: 20 }
+  api:
+    build: ./api
+    environment:
+      DATABASE_URL: postgresql://twiggy:twiggy@db:5432/twiggy
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports: ["8000:8000"]
+    depends_on: { db: { condition: service_healthy } }
+volumes: { db: {} }

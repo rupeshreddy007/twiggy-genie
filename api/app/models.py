@@ -1,0 +1,198 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text, func, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {
+        str: Text,
+        list[str]: ARRAY(Text),
+        dict: JSONB,
+        list: JSONB,
+        datetime: DateTime(timezone=True),
+    }
+
+
+def _uuid() -> Mapped[uuid.UUID]:
+    return mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+def _created() -> Mapped[datetime]:
+    return mapped_column(server_default=func.now())
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("diet in ('veg','jain','eggetarian','nonveg')", name="users_diet"),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    email: Mapped[str | None] = mapped_column(unique=True)  # null for eval users
+    password_hash: Mapped[str | None]
+    address: Mapped[str]
+    city: Mapped[str]
+    lat: Mapped[float]
+    lng: Mapped[float]
+    diet: Mapped[str]
+    allergens: Mapped[list[str]]  # canonical names, plus any unrecognised word as given
+    allergens_raw: Mapped[list[str]]
+    default_budget: Mapped[int | None]
+    language: Mapped[str] = mapped_column(server_default="en")
+    is_eval: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+
+
+class AccessToken(Base):
+    __tablename__ = "access_tokens"
+    __table_args__ = (CheckConstraint("kind in ('web','mcp','eval')", name="tokens_kind"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str]
+    expires_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class City(Base):
+    """Centre point of each city's restaurants, used when a user has no exact location."""
+
+    __tablename__ = "cities"
+    name: Mapped[str] = mapped_column(primary_key=True)
+    lat: Mapped[float]
+    lng: Mapped[float]
+
+
+class Restaurant(Base):
+    __tablename__ = "restaurants"
+    __table_args__ = (Index("ix_restaurants_city_open", "city", "is_open"),)
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    city: Mapped[str]
+    cuisine: Mapped[str]
+    lat: Mapped[float]
+    lng: Mapped[float]
+    rating: Mapped[float]
+    price_band: Mapped[int]
+    is_open: Mapped[bool]
+    open_hours: Mapped[str]
+    raw_description: Mapped[str]  # audit only: never returned by a tool or shown to a model
+    flagged: Mapped[bool]
+
+
+class Dish(Base):
+    __tablename__ = "dishes"
+    __table_args__ = (
+        CheckConstraint("diet_class in ('veg','egg','nonveg')", name="dishes_diet"),
+        Index("ix_dishes_restaurant", "restaurant_id"),
+    )
+    id: Mapped[str] = mapped_column(primary_key=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    name: Mapped[str]
+    diet_class: Mapped[str]
+    jain_ok: Mapped[bool]
+    spice_level: Mapped[int]
+    allergens: Mapped[list[str] | None]  # null = unknown, empty = none
+    price: Mapped[int]
+    prep_minutes: Mapped[int]
+    rating: Mapped[float]
+    restaurant: Mapped[Restaurant] = relationship(lazy="raise")
+
+
+class Cart(Base):
+    __tablename__ = "carts"
+    __table_args__ = (
+        CheckConstraint("status in ('open','ordered')", name="carts_status"),
+        Index("one_open_cart_per_user", "user_id", unique=True, postgresql_where=text("status = 'open'")),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    restaurant_id: Mapped[str | None] = mapped_column(ForeignKey("restaurants.id"))
+    status: Mapped[str] = mapped_column(server_default="open", default="open")
+    extra_allergens: Mapped[list[str]] = mapped_column(default=list)
+    created_at: Mapped[datetime] = _created()
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (CheckConstraint("quantity between 1 and 20", name="cart_items_quantity"),)
+    cart_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("carts.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int]
+    created_at: Mapped[datetime] = _created()
+
+
+class Confirmation(Base):
+    __tablename__ = "confirmations"
+    __table_args__ = (CheckConstraint("kind in ('first','second')", name="confirmations_kind"),)
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    cart_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("carts.id", ondelete="CASCADE"))
+    cart_hash: Mapped[str]
+    total: Mapped[int]
+    address_snapshot: Mapped[dict]
+    kind: Mapped[str]
+    reasons: Mapped[list[str]]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    __table_args__ = (Index("ix_orders_user_placed", "user_id", "placed_at"),)
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("confirmations.id"), unique=True)
+    total: Mapped[int]
+    eta_min: Mapped[int]
+    address_snapshot: Mapped[dict]
+    placed_at: Mapped[datetime]
+    accepted_at: Mapped[datetime]
+    preparing_at: Mapped[datetime]
+    out_at: Mapped[datetime]
+    delivered_at: Mapped[datetime]
+    cancelled_at: Mapped[datetime | None]
+    cancel_reason: Mapped[str | None]
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    order_id: Mapped[str] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    name: Mapped[str]
+    unit_price: Mapped[int]
+    quantity: Mapped[int]
+
+
+class ToolCall(Base):
+    __tablename__ = "tool_calls"
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    tool: Mapped[str]
+    arguments: Mapped[dict]
+    result_code: Mapped[str]
+    latency_ms: Mapped[int]
+    created_at: Mapped[datetime] = _created()
+
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    state: Mapped[str] = mapped_column(server_default="idle", default="idle")
+    pending_confirmation_id: Mapped[str | None]
+    messages: Mapped[list] = mapped_column(default=list)
+    created_at: Mapped[datetime] = _created()

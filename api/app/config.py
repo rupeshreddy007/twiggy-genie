@@ -1,0 +1,41 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = "postgresql://twiggy@127.0.0.1:55432/twiggy"
+    web_origin: str = "http://localhost:3000"
+
+    # Commerce rules
+    travel_min_per_km: float = 3.0
+    high_value_limit: int = 2000
+    confirmation_ttl_seconds: int = 600
+    max_quantity: int = 20
+
+    # Order simulator. The first two stages run in real time so an order can be
+    # cancelled; after that, one simulated minute passes per `60 / sim_speed` seconds.
+    sim_accept_seconds: int = 20
+    sim_prepare_seconds: int = 60
+    sim_speed: float = 60.0
+
+    eval_token_ttl_hours: int = 24
+    eval_tokens_per_minute: int = 120
+
+    # Genie
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    port: int = 8000  # Genie reaches our own /mcp on this port
+    max_tool_calls: int = 8
+
+    @property
+    def mcp_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/mcp"
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        _, _, rest = self.database_url.partition("://")
+        return f"postgresql+psycopg://{rest}"
+
+
+settings = Settings()

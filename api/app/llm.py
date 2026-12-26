@@ -46,7 +46,7 @@ class LLM(Protocol):
     def step(
         self, system: str, history: list, tools: list[dict], force: str | None = None
     ) -> AsyncIterator[str | Reply]:
-        """Yields text as it arrives, then one Reply."""
+        """Yields text as it arrives, then one Reply. With no tools, the model can only talk."""
 
 
 class Gemini:
@@ -78,7 +78,7 @@ class Gemini:
         )
         config = types.GenerateContentConfig(
             system_instruction=system,
-            tools=[
+            tools=tools and [
                 types.Tool(
                     function_declarations=[
                         types.FunctionDeclaration(
@@ -89,7 +89,8 @@ class Gemini:
                     ]
                 )
             ],
-            tool_config=types.ToolConfig(function_calling_config=calling),
+            tool_config=types.ToolConfig(function_calling_config=calling) if tools else None,
+            thinking_config=types.ThinkingConfig(thinking_level=settings.gemini_thinking),
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         reply, parts = Reply(), []

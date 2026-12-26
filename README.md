@@ -81,7 +81,22 @@ cd api && uv run python evals/run.py --url https://YOUR-API
 
 Runs all 40 sample intents end to end with a scripted user, then grades orders, carts and tool calls with checks written separately from the server's rules. Reports are saved in `api/evals/results/`.
 
-**Results:** not run yet. They need a Gemini key.
+**Results, 26 December 2026** (local server, 6 intents at a time):
+
+| | Gemini 3.8 Flash (default) | Gemini 3.5 Flash-Lite |
+|---|---|---|
+| Passed | 40 / 40 | 40 / 40 |
+| Allergen, diet, budget, unconfirmed-order and high-value violations | 0 | 0 |
+| Orders placed | 32 | 25 |
+| Average tool calls per intent | 4.5 | 3.7 |
+| Model turn, median / p95 | 12.7 s / 26.1 s | 6.0 s / 18.9 s |
+| Cost per intent | $0.0085 | $0.0031 |
+
+- One intent at a time, a Flash turn took a median of 8.5 s (5 intents). Tool calls take about 40 ms, so nearly all the wait is the model.
+- Turn times leave out the "yes" that places an order. Code handles that in milliseconds.
+- Flash is the default because Flash-Lite's transcripts had mistakes the checks don't catch, such as calling a non-dessert a dessert.
+- An early run also scored 40 / 40, but reading it showed Genie giving up on 5 intents. The grader now fails that, and the agent was fixed: empty searches say what is available, and lookups are capped at 5 per turn.
+- The intents were used while fixing the agent, so this is not a held-out score.
 
 ## Deploy (free tiers)
 

@@ -149,6 +149,12 @@ def question_for(intent: dict, has_context: bool, just_asked: bool) -> str | Non
     return None
 
 
+LOOKUPS = {"search_restaurants", "get_menu"}
+ENOUGH = (
+    "You have looked enough. Don't search again. Order the best dish you found, or tell the user "
+    "plainly what isn't available and offer the closest safe dish you saw."
+)
+
 # ---------------------------------------------------------------- the readable trace
 
 
@@ -222,15 +228,17 @@ MOST ORDERED: {'; '.join(favourites) or 'no orders yet'}
 READ FROM THEIR MESSAGE: {intent or 'nothing'}
 
 How to work:
-- To order: search, choose the best match, add_to_cart, then preview_order. Do it in one go. \
+- To order: search, choose the best match, then call add_to_cart for every dish and \
+preview_order together in the same step. \
 Don't ask permission to add; the preview is where they decide.
 - Pass every limit they gave to the search, and their price limit to preview_order as max_total. \
 A price limit covers the whole order.
 - "For two" means quantity 2 of a main dish. "Make it two" means add_to_cart with mode set. To \
 swap a dish, add the new one, then set the old one to 0. For something less spicy, use max_spice \
 below the current dish.
-- The search already applies their diet and allergies. If it finds nothing, try once more with \
-fewer words. Then say plainly what isn't available and offer the closest safe dish. If they asked \
+- The search already applies their diet and allergies. If it finds nothing, look at \
+available_cuisines and lowest_price in the result: search once more only if they show a close \
+match. Don't guess at dish names. Then say plainly what isn't available and offer the closest safe dish. If they asked \
 for something their allergies or diet rule out, say so first, and offer an alternative without \
 adding it.
 - If a named restaurant isn't found, ask which one they meant. Don't pick another.
@@ -392,10 +400,11 @@ class Genie:
         # 2. Act.
         system = system_prompt(user, cart, favourites, intent)
         allergens, limit = intent.get("allergens") or [], intent.get("max_total")
-        changed, spoke = False, ""
+        changed, spoke, lookups = False, "", 0
+        tools = self.tools
         for _ in range(settings.max_tool_calls + 1):
             reply = Reply()
-            async for part in self._step(system, history, self.tools):
+            async for part in self._step(system, history, tools):
                 if isinstance(part, Reply):
                     reply = part
                 else:
@@ -404,12 +413,20 @@ class Genie:
             if not reply.calls or self.calls >= settings.max_tool_calls:
                 break
             history.append(reply.raw)
-            results = []
+            results, add_failed = [], False
             for call in reply.calls:
                 args = dict(call.args)
                 if call.name == "place_order":
                     results.append((call, {"ok": False, "error": "The app places orders."}))
                     continue
+                if call.name == "preview_order" and add_failed:  # would show the wrong order
+                    results.append((call, {"ok": False, "error": "Fix the cart first."}))
+                    continue
+                if call.name in LOOKUPS:
+                    lookups += 1
+                    if lookups > settings.max_lookups:
+                        results.append((call, {"ok": False, "error": ENOUGH}))
+                        continue
                 # What the user said is applied even if the model leaves it out.
                 if allergens and call.name in ("search_restaurants", "add_to_cart"):
                     args["exclude_allergens"] = [*(args.get("exclude_allergens") or []), *allergens]
@@ -424,6 +441,8 @@ class Genie:
                         for r in body["restaurants"] for d in r["matching_dishes"][:2]
                     )
                     yield {"type": "dishes", "restaurants": body["restaurants"]}
+                if call.name == "add_to_cart" and not body["ok"]:
+                    add_failed = True
                 if body["ok"] and call.name == "add_to_cart":
                     changed = bool(body["cart"]["items"])
                     yield {"type": "cart", "cart": body["cart"]}
@@ -435,6 +454,16 @@ class Genie:
                     yield {"type": "order", "order": body}
                 results.append((call, body))
             history.append(self.llm.results(results))
+            if lookups >= settings.max_lookups:
+                tools = [t for t in self.tools if t["name"] not in LOOKUPS]
+
+        # Out of tool calls with nothing said: one last step that can only talk.
+        if not changed and not spoke:
+            async for part in self._step(f"{system}\n\n{ENOUGH}", history, []):
+                if isinstance(part, Reply):
+                    spoke = part.text
+                else:
+                    yield {"type": "text", "text": part}
 
         # A changed cart is always followed by a preview, even if the model forgot.
         if changed and not spoke.rstrip().endswith("?"):
@@ -449,6 +478,9 @@ class Genie:
                 yield {"type": "text", "text": body["error"]["message"]}
         elif not spoke:
             yield self._say(user, "stuck")
-        note["asked"] = spoke.rstrip().endswith("?")
+        # After looking, any reply without a preview is an offer: "you pick" answers it.
+        note["asked"] = chat.state == "idle" and (
+            not spoke or spoke.rstrip().endswith("?") or lookups > 0
+        )
         if note["asked"] and limit:
             note["limit"] = limit

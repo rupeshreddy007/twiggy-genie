@@ -88,11 +88,12 @@ async def search(
     needles = _words(query or "")
     cuisine_words = _words(cuisine or "")
 
-    rows = await db.execute(
+    query_rows = await db.execute(
         select(Dish, Restaurant)
         .join(Restaurant, Dish.restaurant_id == Restaurant.id)
         .where(Restaurant.city == user.city)
     )
+    rows = query_rows.all()
     excluded: Counter[str] = Counter()
     hits: dict[str, list[DishOut]] = defaultdict(list)
     places: dict[str, tuple[Restaurant, float]] = {}
@@ -147,7 +148,13 @@ async def search(
         "min_rating": min_rating, "max_eta_min": max_eta_min, "min_spice": min_spice,
         "max_spice": max_spice,
     }
+    # On an empty result, say what there is. Otherwise a model guesses one word after another.
+    orderable = [] if hits else [
+        (dish, r) for dish, r in rows if r.is_open and not blocked_reasons(user, avoid, dish)
+    ]
     return SearchResult(
+        available_cuisines=sorted({r.cuisine for _, r in orderable}),
+        lowest_price=min((dish.price for dish, _ in orderable), default=None),
         restaurants=results[:limit],
         total_matching_dishes=sum(map(len, hits.values())),
         excluded=dict(excluded),

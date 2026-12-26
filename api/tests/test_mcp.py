@@ -473,3 +473,12 @@ async def test_tool_calls_are_logged(user, db):
     assert (first.tool, first.result_code) == ("add_to_cart", "OK")
     assert first.arguments == {"dish_id": "D0001", "quantity": 3}
     assert (last.tool, last.result_code) == ("place_order", "CONFIRMATION_INVALID")
+
+
+async def test_an_empty_search_says_what_there_is(user):
+    async with user(city="Hyderabad", allergens=["tree_nut"]) as u:
+        nothing = await u("search_restaurants", query="zzz")
+        assert not nothing["restaurants"]
+        assert nothing["available_cuisines"] and nothing["lowest_price"] > 0
+        found = await u("search_restaurants", cuisine=nothing["available_cuisines"][0])
+        assert found["restaurants"] and not found["available_cuisines"]

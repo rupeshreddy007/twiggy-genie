@@ -55,6 +55,12 @@ class SearchResult(Envelope):
     total_matching_dishes: int = 0
     excluded: dict[str, int] = Field({}, description="Dishes left out, counted by first reason")
     applied: dict[str, Any] = Field({}, description="Every filter used, profile rules included")
+    available_cuisines: list[str] = Field(
+        [], description="Only when nothing matched: cuisines this user can order now"
+    )
+    lowest_price: int | None = Field(
+        None, description="Only when nothing matched: cheapest dish this user can order now"
+    )
 
 
 class MenuResult(Envelope):

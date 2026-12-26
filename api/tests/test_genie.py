@@ -220,3 +220,35 @@ async def test_runaway_model_is_stopped(talk):
     async with talk() as say:
         await say("dosa", {"dish": "dosa"}, *[[("search_restaurants", {})]] * 30)
         assert sum(t == "tool_start" for t in say.types) <= 8 and say.text
+
+
+async def test_endless_searching_still_ends_in_an_answer(talk):
+    async with talk() as say:
+        searches = [[("search_restaurants", {"query": "zzz"})]] * 5
+        await say("dessert please", {"dish": "dessert"}, *searches, "No desserts nearby, sorry.")
+        assert say.text == "No desserts nearby, sorry."
+        assert say.types.count("tool_result") == 5
+        # Then "you pick" is an answer, not a vague request.
+        await say("you pick", {}, "How about a dosa?")
+        assert say.text == "How about a dosa?"
+
+
+async def test_parallel_searches_cannot_pass_the_limit(talk):
+    async with talk() as say:
+        await say("x", {"dish": "x"}, [("search_restaurants", {"query": "zzz"})] * 7, "Nothing found.")
+        assert say.types.count("tool_result") == 5 and say.text == "Nothing found."
+
+
+async def test_add_and_preview_in_one_step(talk):
+    async with talk() as say:
+        both = [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})]
+        await say("dosa", {"dish": "dosa"}, both)
+        assert "preview" in say.types and say.chat.state == "awaiting_yes"
+
+
+async def test_no_preview_of_the_old_cart_when_adding_fails(talk):
+    async with talk() as say:
+        await say("dosa", *ORDER)
+        both = [("add_to_cart", {"dish_id": "D9999999"}), ("preview_order", {})]
+        await say("add a lassi too", {"dish": "lassi"}, both, "I couldn't find a lassi.")
+        assert "preview" not in say.types and say.chat.state == "idle"

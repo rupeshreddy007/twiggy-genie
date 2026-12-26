@@ -480,7 +480,7 @@ Each decision was taken on its own merits. A = the dataset-profiled plan, B = th
 
 ## 12. Build order
 
-**Progress, 26 December 2026.** Steps 0 to 7 are written and pass their tests locally. Still to do: the public repo and deployment (3), the MCP suite against the live URL (4), Genie with a real Gemini key (5), eval results (6), and Claude Desktop and Inspector checks (10.3). Steps 10 and 11 are not started. The Hinglish text and yes-words from step 9 are in; its evals are not.
+**Progress, 26 December 2026.** Steps 0 to 7 are written and pass their tests locally. The code is in the public repo, and the 40 evals pass on real Gemini (results in the README). Still to do: deployment (3), the MCP suite against the live URL (4), and Claude Desktop and Inspector checks (10.3). Steps 10 and 11 are not started. The Hinglish text and yes-words from step 9 are in; its evals are not.
 
 | Step | Build | Done when |
 |---|---|---|

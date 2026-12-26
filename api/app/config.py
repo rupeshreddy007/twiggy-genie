@@ -25,8 +25,10 @@ class Settings(BaseSettings):
     # Genie
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
+    gemini_thinking: str = "low"  # low, medium or high
     port: int = 8000  # Genie reaches our own /mcp on this port
     max_tool_calls: int = 8
+    max_lookups: int = 5  # searches and menus in one turn; the rest is kept for the cart
 
     @property
     def mcp_url(self) -> str:

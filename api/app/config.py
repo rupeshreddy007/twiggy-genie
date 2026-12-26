@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_token_url: str = "https://oauth2.googleapis.com/token"
+    # Where the API and the web app are reached from outside, for OAuth and message links.
+    # Empty means "work it out from the request", which is right for local use.
+    public_url: str = ""
+    web_url: str = "http://localhost:3000"
+    # WhatsApp (Meta Cloud API). Without these, the webhook answers 503.
+    whatsapp_token: str = ""
+    whatsapp_phone_id: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_url: str = "https://graph.facebook.com/v23.0"
+    whatsapp_number: str = ""  # the business number people message, digits only, for the link
     # Online payment. With no keys, orders are pay-on-delivery only.
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""

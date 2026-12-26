@@ -138,6 +138,22 @@ class StatusAt(BaseModel):
     at: datetime
 
 
+class Point(BaseModel):
+    lat: float
+    lng: float
+
+
+class OrderMap(BaseModel):
+    """Where the order travels. The rider is simulated: a straight line between the two points,
+    timed from `out_at` to `arrives_at`."""
+
+    restaurant: Point
+    home: Point
+    out_at: datetime
+    arrives_at: datetime
+    rider: Point | None = Field(None, description="Set while the order is out for delivery")
+
+
 class OrderResult(Envelope):
     order_id: str | None = None
     status: str | None = Field(
@@ -153,6 +169,10 @@ class OrderResult(Envelope):
     placed_at: datetime | None = None
     cancelled_at: datetime | None = None
     can_cancel: bool | None = None
+    cancel_reason: str | None = None
+    map: OrderMap | None = None
+    delivery_note: str | None = Field(None, description="The person's note for the rider")
+    rating: int | None = Field(None, description="1 to 5 stars, once the person has rated it")
     payment_method: str | None = Field(None, description="cod (pay the rider) or online")
     payment_status: str | None = Field(
         None, description="due, paid, refunded, refund_pending or not_charged"

@@ -48,11 +48,17 @@ class User(Base):
 
 class AccessToken(Base):
     __tablename__ = "access_tokens"
-    __table_args__ = (CheckConstraint("kind in ('web','mcp','eval')", name="tokens_kind"),)
+    __table_args__ = (
+        CheckConstraint("kind in ('web','mcp','eval','oauth','channel')", name="tokens_kind"),
+    )
     id: Mapped[uuid.UUID] = _uuid()
     token_hash: Mapped[str] = mapped_column(unique=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str]
+    # Set for tokens an app got through OAuth, so disconnecting the app ends them.
+    grant_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("oauth_grants.id", ondelete="CASCADE")
+    )
     expires_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created()
@@ -191,6 +197,41 @@ class Order(Base):
     payment_method: Mapped[str] = mapped_column(server_default="cod")  # cod or online
     payment_ref: Mapped[str | None]  # the provider's payment id, for online orders
     refund_ref: Mapped[str | None]
+    delivery_note: Mapped[str | None]  # "Leave at the door", for the rider
+
+
+class OrderRating(Base):
+    __tablename__ = "order_ratings"
+    __table_args__ = (CheckConstraint("stars between 1 and 5", name="ratings_stars"),)
+    order_id: Mapped[str] = mapped_column(
+        ForeignKey("orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    stars: Mapped[int]
+    comment: Mapped[str | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class SupportTicket(Base):
+    """A problem a person reported. A human at Twiggy answers it; nothing is auto-refunded."""
+
+    __tablename__ = "support_tickets"
+    __table_args__ = (
+        CheckConstraint(
+            "kind in ('late','missing_item','wrong_item','quality','payment','other')",
+            name="tickets_kind",
+        ),
+        CheckConstraint("status in ('open','resolved')", name="tickets_status"),
+        Index("ix_tickets_user_created", "user_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    order_id: Mapped[str | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    kind: Mapped[str]
+    message: Mapped[str]
+    items: Mapped[list[str]]  # names of the dishes it is about
+    status: Mapped[str] = mapped_column(server_default="open")
+    reply: Mapped[str | None]
+    created_at: Mapped[datetime] = _created()
 
 
 class Payment(Base):
@@ -302,4 +343,69 @@ class GroupLine(Base):
     )
     dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
     quantity: Mapped[int]
+    created_at: Mapped[datetime] = _created()
+
+
+class OAuthClient(Base):
+    """An app, such as ChatGPT, that registered itself to ask people for access."""
+
+    __tablename__ = "oauth_clients"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    redirect_uris: Mapped[list[str]]
+    created_at: Mapped[datetime] = _created()
+
+
+class OAuthRequest(Base):
+    """One "may this app order for you?" question, from the app's redirect to the code it gets."""
+
+    __tablename__ = "oauth_requests"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    client_id: Mapped[str] = mapped_column(ForeignKey("oauth_clients.id", ondelete="CASCADE"))
+    redirect_uri: Mapped[str]
+    challenge: Mapped[str]
+    state: Mapped[str | None]
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    code_hash: Mapped[str | None] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class OAuthGrant(Base):
+    """A person's standing yes to one app. Holds the refresh token; revoking it disconnects."""
+
+    __tablename__ = "oauth_grants"
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client_id: Mapped[str] = mapped_column(ForeignKey("oauth_clients.id", ondelete="CASCADE"))
+    refresh_hash: Mapped[str] = mapped_column(unique=True)
+    revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class ChannelLink(Base):
+    """A WhatsApp number a person has linked to their account."""
+
+    __tablename__ = "channel_links"
+    phone: Mapped[str] = mapped_column(primary_key=True)  # a hash; the number isn't kept
+    hint: Mapped[str]  # its last four digits, to show the person which number is linked
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    chat_id: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class LinkCode(Base):
+    __tablename__ = "link_codes"
+    code_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime]
+
+
+class SeenMessage(Base):
+    """Ids of incoming messages already handled, because the sender retries deliveries."""
+
+    __tablename__ = "seen_messages"
+    id: Mapped[str] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = _created()

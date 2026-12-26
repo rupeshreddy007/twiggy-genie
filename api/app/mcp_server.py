@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 
 from . import catalogue, ordering
 from .auth import bearer, find_token
+from .config import settings
 from .db import Session
 from .errors import Refusal
 from .models import ToolCall, User
@@ -242,9 +243,14 @@ class MCPAuth:
         async with Session() as db:
             found = await find_token(db, bearer(header))
         if found is None:
+            # The pointer lets OAuth clients such as ChatGPT find where to sign in.
+            host = dict(scope["headers"]).get(b"host", b"").decode("latin-1")
+            proto = dict(scope["headers"]).get(b"x-forwarded-proto", b"").decode().split(",")[0]
+            base = settings.public_url.rstrip("/") or f"{proto.strip() or scope['scheme']}://{host}"
+            where = f'Bearer resource_metadata="{base}/.well-known/oauth-protected-resource"'
             refusal = JSONResponse(
                 {"error": "Missing, expired or unknown bearer token."},
-                401, {"WWW-Authenticate": "Bearer"},
+                401, {"WWW-Authenticate": where},
             )
             return await refusal(scope, receive, send)
         reset = caller.set(found[0])

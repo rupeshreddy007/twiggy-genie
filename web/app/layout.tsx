@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-// Runs before paint so a saved light theme doesn't flash dark first.
-const THEME = `try{document.documentElement.dataset.theme=localStorage.theme||"dark"}catch{}`;
+// Runs before paint so a saved theme doesn't flash the wrong one first.
+const THEME = `try{document.documentElement.dataset.theme=localStorage.theme||"light"}catch{}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="dark" className={`${inter.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={`${inter.variable} ${serif.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: THEME }} />
         {children}

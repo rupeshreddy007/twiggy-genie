@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { ALLERGENS, api, CITIES, DIETS, type Profile, rs } from "@/lib/api";
+import { photo } from "@/lib/dishes";
+import { Knows } from "./Genie";
 import { Icon, Orb } from "./ui";
 
 type Rules = Pick<Profile, "diet" | "allergens" | "city" | "address" | "budget">;
@@ -52,6 +54,8 @@ function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => 
     </>
   );
 }
+
+const WALL = ["Masala Dosa", "Pav Bhaji", "Gulab Jamun", "Butter Chicken", "Veg Hakka Noodles", "Chole Bhature", "Idli Sambar", "Hyderabadi Chicken Biryani", "Paneer Butter Masala", "Quinoa Salad", "Prawn Curry", "Vada Pav"];
 
 type Mode = "login" | "signup" | "code" | "forgot" | "reset" | "join";
 const FROM_GOOGLE: Record<string, string> = {
@@ -155,10 +159,12 @@ export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
   const asksCode = mode === "code" || mode === "reset";
 
   return (
+    <div className="auth">
+    <div className="wall" aria-hidden>{WALL.map((n) => <img key={n} src={photo(n)} alt="" />)}</div>
     <div className="scroll">
       <form className="page stack" style={{ maxWidth: 440, gap: 18 }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="home" style={{ minHeight: 0, paddingTop: mode === "login" ? 24 : 8 }}>
-          <Orb size={mode === "login" ? 132 : 72} />
+          <Orb size={mode === "login" ? 88 : 56} />
           <h1>{TITLE[mode]}</h1>
           <p className="mut" style={{ overflowWrap: "anywhere" }}>{HELP[mode]}</p>
         </div>
@@ -199,6 +205,7 @@ export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
         {mode !== "login" && <button type="button" className="pill" onClick={() => go(mode === "code" ? "signup" : "login")}>{mode === "code" ? "Change my details" : "Back to log in"}</button>}
         <p className="mut small" style={{ textAlign: "center" }}><a href="/privacy">How we handle your data</a></p>
       </form>
+    </div>
     </div>
   );
 }
@@ -271,8 +278,8 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
   return (
     <div className="scroll">
       <div className="page stack" style={{ gap: 20 }}>
-        <div>
-          <h1 className="serif" style={{ fontSize: 40 }}>Your food rules</h1>
+        <div data-spot="profile">
+          <h1 style={{ fontSize: 30 }}>Your food rules</h1>
           <p className="mut">Genie can never break these, whatever anyone asks.</p>
         </div>
         <RulesForm value={rules} onChange={setRules} />
@@ -284,6 +291,8 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
         <hr className="rule" />
         <div className="between"><span>Genie speaks</span><button className="pill" onClick={onLanguage}>{profile.language === "en" ? "English" : "Hinglish"}</button></div>
         <div className="between"><span>Light or dark</span><button className="pill" onClick={onTheme}>Switch</button></div>
+        <hr className="rule" />
+        <Knows />
         <hr className="rule" />
         <div className="stack">
           <h2 style={{ fontSize: 20 }}>Use Twiggy from another assistant</h2>

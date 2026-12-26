@@ -6,10 +6,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import catalogue, ordering, rules
+from . import catalogue, home, ordering, persona, rules
 from .auth import (
     RateLimit,
     current,
@@ -18,7 +18,7 @@ from .auth import (
 )
 from .config import settings
 from .db import Session, get_session
-from .models import AccessToken, City, User
+from .models import AccessToken, City, Memory, User
 from .schemas import CartResult, MenuResult, OrderResult, PreviewResult, SearchResult
 
 router = APIRouter(prefix="/api")
@@ -196,6 +196,22 @@ async def revoke_token(token_id: uuid.UUID, user: Person, db: DB):
 
 
 # ---------------------------------------------------------------- commerce
+
+
+@router.get("/persona")
+async def get_persona(user: Person, db: DB) -> persona.Persona:
+    return await persona.persona(db, user)
+
+
+@router.delete("/persona/notes/{note_id}", status_code=204)
+async def forget(note_id: uuid.UUID, user: Person, db: DB):
+    await db.execute(delete(Memory).where(Memory.id == note_id, Memory.user_id == user.id))
+    await db.commit()
+
+
+@router.get("/home")
+async def storefront(user: Me, db: DB) -> home.Home:
+    return await home.storefront(db, user)
 
 
 @router.get("/search")

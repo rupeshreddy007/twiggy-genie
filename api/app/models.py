@@ -214,6 +214,18 @@ class ToolCall(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class Memory(Base):
+    """Something the user told Genie about their tastes. They can see and delete each one."""
+
+    __tablename__ = "memories"
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str]
+    created_at: Mapped[datetime] = _created()
+
+
 class ChatSession(Base):
     __tablename__ = "chat_sessions"
     id: Mapped[uuid.UUID] = _uuid()

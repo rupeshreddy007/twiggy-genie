@@ -1,49 +1,91 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api, ApiError, type Cart, CUISINES, type Dish, type Order, type Preview, type Restaurant, rs, why } from "@/lib/api";
-import { Icon, Orb, Sheet, Stepper } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import { allergenName, api, ApiError, type Cart, CUISINES, type Dish, type Order, type Preview, type Restaurant, rs, why } from "@/lib/api";
+import { type Group, photo, sizeName } from "@/lib/dishes";
+import { Icon, Sheet, Stepper } from "./ui";
 
 export type AddDish = (d: { dish_id: string }, quantity?: number, mode?: "add" | "set") => Promise<void>;
 
-function DishRow({ dish, from, onAdd }: { dish: Dish; from?: string; onAdd: AddDish }) {
+export const Rating = ({ value, big }: { value: number; big?: boolean }) => (
+  <span className="rate" style={big ? { fontSize: 20 } : undefined}><Icon name="star" size={big ? 18 : 13} /><span className="sr">Rated </span>{value}</span>
+);
+const KIND: Record<string, string> = { veg: "Veg", egg: "Has egg", nonveg: "Non-veg" };
+export const VegMark = ({ kind }: { kind: string }) => <span className={`veg ${kind}`} role="img" aria-label={KIND[kind]} title={KIND[kind]} />;
+
+/** "Add" until the dish is in the cart, then a stepper. */
+export function AddButton({ dish, cart, onAdd }: { dish: { dish_id: string; name: string }; cart: Cart | null; onAdd: AddDish }) {
   const [busy, setBusy] = useState(false);
+  const count = cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0;
+  if (count) return <Stepper value={count} name={dish.name} onChange={(n) => onAdd(dish, n, "set")} />;
   return (
-    <div className={`dish${dish.allowed ? "" : " no"}`}>
-      <div>
-        <b>{dish.name}</b>
-        <div className="mut small">
-          {from && `${from} · `}{rs(dish.price)} · {dish.eta_min} min · rated {dish.rating}
-          {dish.spice_level >= 3 && " · spicy"}
-        </div>
-      </div>
-      {dish.allowed ? (
-        <button className="pill" disabled={busy} aria-label={`Add ${dish.name}`}
-          onClick={async () => { setBusy(true); await onAdd(dish); setBusy(false); }}>Add</button>
-      ) : (
-        <span className="tag stop" style={{ whiteSpace: "nowrap" }}>{why(dish)}</span>
-      )}
-    </div>
+    <button className="add" disabled={busy} aria-label={`Add ${dish.name}`}
+      onClick={async () => { setBusy(true); await onAdd(dish); setBusy(false); }}>Add</button>
   );
 }
 
-export function DishList({ restaurants, onAdd }: { restaurants: Restaurant[]; onAdd: AddDish }) {
+const heat = (n: number) => (n >= 4 ? "Very spicy" : n === 3 ? "Spicy" : n === 0 ? "Not spicy" : "Mild");
+const facts = (d: Dish) => [heat(d.spice_level), d.jain_ok && "Jain", d.allergens.length ? `has ${d.allergens.map(allergenName).join(", ")}` : "no listed allergens"].filter(Boolean).join(" · ");
+
+export function DishRow({ group, from, cart, onAdd, onChoose, closed }: { group: Group; from?: string; cart: Cart | null; onAdd: AddDish; onChoose?: () => void; closed?: boolean }) {
+  const d = group.best;
+  const several = group.options.length > 1;
+  const inCart = group.options.reduce((n, o) => n + (cart?.items.find((i) => i.dish_id === o.dish_id)?.quantity ?? 0), 0);
+  return (
+    <article className="dish" data-dishes={group.options.map((o) => o.dish_id).join(" ")}>
+      <div className="about">
+        <span className="row" style={{ gap: 8 }}><VegMark kind={d.diet} /><Rating value={d.rating} />{d.allowed && d.rating >= 4.7 && <span className="tag">Loved here</span>}</span>
+        <h3 style={{ fontSize: 18 }}>{group.name}</h3>
+        <b>{several && "from "}{rs(group.from)}</b>
+        <span className="mut small">{from && `${from} · `}{d.eta_min} min · {facts(d)}</span>
+      </div>
+      <div className="pic" style={d.allowed ? undefined : { paddingBottom: 0 }}>
+        <img src={photo(group.name)} alt="" loading="lazy" style={d.allowed ? undefined : { filter: "grayscale(1)", opacity: 0.6 }} />
+        {!d.allowed ? <span className="tag stop" style={{ marginTop: 6, whiteSpace: "normal" }}>{why(d)}</span>
+          : closed ? null
+          : several ? <button className="add" onClick={onChoose} aria-label={`Choose ${group.name}, ${group.options.length} options`}>{inCart ? `${inCart} added` : `${group.options.length} options`}</button>
+          : <div className="add" style={{ border: 0, padding: 0, background: "none" }}><AddButton dish={d} cart={cart} onAdd={onAdd} /></div>}
+      </div>
+    </article>
+  );
+}
+
+export function OptionsSheet({ group, cart, onAdd, onClose }: { group: Group; cart: Cart | null; onAdd: AddDish; onClose: () => void }) {
+  return (
+    <Sheet title={group.name} onClose={onClose}>
+      <img src={photo(group.name)} alt="" style={{ width: "100%", height: 200, objectFit: "cover", borderRadius: 18 }} />
+      {group.options.map((d) => (
+        <div key={d.dish_id} className="between" style={{ paddingBlock: 6 }}>
+          <div style={{ minWidth: 0 }}>
+            <b>{sizeName(d.name)} · {rs(d.price)}</b>
+            <div className="mut small"><Rating value={d.rating} /> · {d.eta_min} min · {facts(d)}</div>
+          </div>
+          <AddButton dish={d} cart={cart} onAdd={onAdd} />
+        </div>
+      ))}
+      <button className="primary" onClick={onClose}>Done</button>
+    </Sheet>
+  );
+}
+
+const single = (d: Dish): Group => ({ name: d.name, options: [d], from: d.price, best: d });
+
+export function DishList({ restaurants, cart, onAdd }: { restaurants: Restaurant[]; cart: Cart | null; onAdd: AddDish }) {
   const dishes = restaurants.flatMap((r) => (r.matching_dishes ?? []).slice(0, 1).map((d) => ({ d, r }))).slice(0, 3);
   if (!dishes.length) return null;
   return (
-    <div className="card rise" style={{ paddingBlock: 6 }}>
-      {dishes.map(({ d, r }) => <DishRow key={d.dish_id} dish={d} from={r.name} onAdd={onAdd} />)}
+    <div className="card rise" style={{ paddingBlock: 2 }}>
+      {dishes.map(({ d, r }) => <DishRow key={d.dish_id} group={single(d)} from={r.name} cart={cart} onAdd={onAdd} />)}
     </div>
   );
 }
 
-export function SearchPage({ onAdd }: { onAdd: AddDish }) {
+export function SearchPage({ start, cart, onAdd, onOpen }: { start: string; cart: Cart | null; onAdd: AddDish; onOpen: (id: string) => void }) {
   const [q, setQ] = useState("");
-  const [cuisine, setCuisine] = useState("");
+  const [cuisine, setCuisine] = useState(start);
   const [cheap, setCheap] = useState(false);
   const [fast, setFast] = useState(false);
   const [found, setFound] = useState<Restaurant[] | null>(null);
-  const [menu, setMenu] = useState<{ restaurant: Restaurant; dishes: Dish[] } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -52,7 +94,7 @@ export function SearchPage({ onAdd }: { onAdd: AddDish }) {
       const p = new URLSearchParams({ limit: "10" });
       if (q.trim()) p.set("q", q.trim());
       if (cuisine) p.set("cuisine", cuisine);
-      if (cheap) p.set("max_price", "300");
+      if (cheap) p.set("max_price", "250");
       if (fast) p.set("max_eta_min", "30");
       try {
         const r = await api<{ restaurants: Restaurant[] }>(`search?${p}`);
@@ -62,49 +104,27 @@ export function SearchPage({ onAdd }: { onAdd: AddDish }) {
     return () => { stale = true; clearTimeout(timer); };
   }, [q, cuisine, cheap, fast]);
 
-  async function open(r: Restaurant) {
-    try { setMenu(await api(`restaurants/${r.restaurant_id}/menu`)); setError(""); }
-    catch (e) { setError((e as Error).message); }
-  }
-
-  if (menu) {
-    const dishes = [...menu.dishes].sort((a, b) => Number(b.allowed) - Number(a.allowed));
-    return (
-      <div className="scroll" key="menu">
-        <div className="page stack">
-          <button className="pill" style={{ alignSelf: "flex-start" }} onClick={() => setMenu(null)}><Icon name="back" size={16} />Back to results</button>
-          <div>
-            <h1 style={{ fontSize: 28 }}>{menu.restaurant.name}</h1>
-            <p className="mut">{menu.restaurant.cuisine} · rated {menu.restaurant.rating} · {menu.restaurant.distance_km} km away · open {menu.restaurant.open_hours}</p>
-          </div>
-          <div className="card" style={{ paddingBlock: 6 }}>{dishes.map((d) => <DishRow key={d.dish_id} dish={d} onAdd={onAdd} />)}</div>
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className="scroll" key="results">
-      <div className="page stack">
-        <h1 className="serif" style={{ fontSize: 40 }}>Find it yourself</h1>
+    <div className="scroll">
+      <div className="page stack" style={{ maxWidth: 820, gap: 16 }}>
         <label className="sr" htmlFor="q">Search dishes or restaurants</label>
-        <input id="q" className="field" type="search" placeholder="Dish or restaurant name" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="wrap">
-          <button className="pill" aria-pressed={cheap} onClick={() => setCheap(!cheap)}>Under ₹300</button>
+        <input id="q" className="field" type="search" autoFocus placeholder="Search a dish or restaurant" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="ideas" style={{ margin: "0 -16px", padding: "0 16px", flexWrap: "nowrap" }}>
+          <button className="pill" aria-pressed={cheap} onClick={() => setCheap(!cheap)}>Under ₹250</button>
           <button className="pill" aria-pressed={fast} onClick={() => setFast(!fast)}>Within 30 min</button>
-          {CUISINES.map((c) => (
-            <button key={c} className="pill" aria-pressed={cuisine === c} onClick={() => setCuisine(cuisine === c ? "" : c)}>{c}</button>
-          ))}
+          {CUISINES.map((c) => <button key={c} className="pill" aria-pressed={cuisine === c} onClick={() => setCuisine(cuisine === c ? "" : c)}>{c}</button>)}
         </div>
         {error && <p className="err" role="alert">{error}</p>}
+        {!found && !error && <div className="bone" style={{ height: 320 }} />}
         {found?.length === 0 && <p className="mut">Nothing fits that search and your food rules. Try another word or fewer filters.</p>}
         {found?.map((r) => (
-          <div key={r.restaurant_id} className="card" style={{ paddingBottom: 6 }}>
-            <div className="between">
-              <div><h2 style={{ fontSize: 19 }}>{r.name}</h2><p className="mut small">{r.cuisine} · rated {r.rating} · {r.distance_km} km</p></div>
-              <button className="pill" onClick={() => open(r)}>Full menu</button>
-            </div>
-            <div style={{ marginTop: 8 }}>{r.matching_dishes?.map((d) => <DishRow key={d.dish_id} dish={d} onAdd={onAdd} />)}</div>
-          </div>
+          <section key={r.restaurant_id} className="card" style={{ paddingBottom: 2 }}>
+            <button className="between" style={{ width: "100%", textAlign: "left", minHeight: 44 }} onClick={() => onOpen(r.restaurant_id)}>
+              <span style={{ minWidth: 0 }}><b style={{ fontSize: 19 }}>{r.name}</b><span className="mut small" style={{ display: "block" }}>{r.cuisine} · {r.distance_km} km · from {r.eta_min} min</span></span>
+              <span className="row" style={{ flexShrink: 0 }}><Rating value={r.rating} /><span className="small" style={{ fontWeight: 700 }}>Menu</span><Icon name="right" size={16} /></span>
+            </button>
+            {r.matching_dishes?.map((d) => <DishRow key={d.dish_id} group={single(d)} cart={cart} onAdd={onAdd} />)}
+          </section>
         ))}
       </div>
     </div>
@@ -125,11 +145,12 @@ export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline 
         <span className="tag" style={{ whiteSpace: "nowrap" }}>{preview.eta_min} min</span>
       </div>
       {preview.cart.items.map((i) => (
-        <div key={i.dish_id} className="between"><span>{i.quantity} × {i.name}</span><b>{rs(i.line_total)}</b></div>
+        <div key={i.dish_id} className="row"><img className="thumb" src={photo(i.name)} alt="" /><span style={{ flex: 1 }}>{i.quantity} × {i.name}</span><b>{rs(i.line_total)}</b></div>
       ))}
       <hr className="rule" />
       <div className="between small"><span className="mut">Deliver to</span><span style={{ textAlign: "right" }}>{preview.delivery_address}</span></div>
-      <div className="between"><span>Total, no extra fees</span><b style={{ fontSize: 24 }}>{rs(preview.total)}</b></div>
+      <div className="between small"><span className="mut">Delivery and platform fees</span><b style={{ color: "var(--good)" }}>None</b></div>
+      <div className="between"><b>To pay</b><b style={{ fontSize: 24 }}>{rs(preview.total)}</b></div>
       {live && (
         <>
           {second ? <p className="warn" role="alert">Please confirm once more: {rs(preview.total)} is {reasons(second)}.</p>
@@ -148,25 +169,26 @@ export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline 
 export function CartPanel({ cart, onSet, onReview }: { cart: Cart | null; onSet: AddDish; onReview: () => void }) {
   if (!cart?.items.length) {
     return (
-      <div className="home" style={{ minHeight: 220 }}>
+      <div className="home" style={{ minHeight: 220 }} data-spot="cart">
         <Icon name="bag" size={30} />
-        <p className="mut">Your cart is empty. Ask Genie, or add a dish from Search.</p>
+        <p className="mut">Your cart is empty. Ask Genie, or pick something from home.</p>
       </div>
     );
   }
   return (
-    <div className="stack">
+    <div className="stack" data-spot="cart">
       <p className="mut small">{cart.restaurant?.name} · about {cart.eta_min} min</p>
       {cart.items.map((i) => (
-        <div key={i.dish_id} className="between">
-          <div><b>{i.name}</b><div className="mut small">{rs(i.line_total)}</div></div>
+        <div key={i.dish_id} className="row">
+          <img className="thumb" src={photo(i.name)} alt="" />
+          <div style={{ flex: 1, minWidth: 0 }}><b className="small" style={{ display: "block" }}>{i.name}</b><span className="mut small">{rs(i.line_total)}</span></div>
           <Stepper value={i.quantity} name={i.name} onChange={(n) => onSet(i, n, "set")} />
         </div>
       ))}
       {cart.issues.map((i) => <p key={i.code + i.dish_id} className="err">{i.message}</p>)}
       <hr className="rule" />
       <div className="between"><span>Total</span><b style={{ fontSize: 28 }}>{rs(cart.total)}</b></div>
-      <button className="primary" disabled={cart.issues.length > 0} onClick={onReview}>Review order</button>
+      <button className="primary" disabled={cart.issues.length > 0} onClick={onReview}>Go to checkout</button>
     </div>
   );
 }
@@ -217,6 +239,26 @@ const TITLE: Record<string, string> = {
   OUT_FOR_DELIVERY: "Your rider is on the way", DELIVERED: "Delivered. Enjoy!", CANCELLED: "Order cancelled",
 };
 
+const PATH = "M40 96 C 110 96 96 38 170 38 S 236 92 300 74 S 348 40 380 40";
+
+function Road({ progress, moving }: { progress: number; moving: boolean }) {
+  return (
+    <svg className="road" viewBox="0 0 420 130" role="img" aria-label={moving ? "Your rider is on the road" : "Waiting at the restaurant"}>
+      <g fill="none" stroke="var(--line)" strokeWidth="2" opacity="0.8"><path d="M0 60H420M110 0V130M250 0V130M0 112H420" /></g>
+      <path d={PATH} fill="none" stroke="var(--glass)" strokeWidth="14" strokeLinecap="round" />
+      <path d={PATH} fill="none" stroke="var(--good)" strokeWidth="4" strokeLinecap="round" strokeDasharray="2 9" />
+      <g transform="translate(40 96)"><circle r="17" fill="var(--ink)" /><path d="M-6-7v5a3 3 0 006 0v-5M-3-7V8M6 8V-7c-3 2-3 6-3 8h3" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" /></g>
+      <g transform="translate(380 40)"><circle r="17" fill="var(--solid)" /><path d="M-8 0l8-7 8 7M-5-1v8H5v-8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" /></g>
+      {moving && (
+        <g className="rider" style={{ offsetPath: `path("${PATH}")`, offsetDistance: `${Math.min(96, Math.max(6, progress * 100))}%`, offsetRotate: "0deg" }}>
+          <circle r="15" fill="var(--good)" stroke="var(--glass)" strokeWidth="3" />
+          <g stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round"><circle cx="-5.5" cy="4" r="2.5" /><circle cx="5.5" cy="4" r="2.5" /><path d="M-3 4h5l2-7h-3M-7-1h5l2 5" /></g>
+        </g>
+      )}
+    </svg>
+  );
+}
+
 export function Tracker({ order: initial, onChange }: { order: Order; onChange?: (o: Order) => void }) {
   const [order, setOrder] = useState(initial);
   const [error, setError] = useState("");
@@ -234,19 +276,21 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
     return () => live.close();
   }, [order.order_id, finished, onChange]);
 
+  // The ride's length is the time left when it began, or the first we saw of it.
+  const ride = useRef(0);
+  if (order.status === "OUT_FOR_DELIVERY") ride.current = Math.max(ride.current, order.eta_remaining_min);
+
   const at = STAGES.findIndex(([k]) => k === order.status);
   return (
     <div className="card stack rise" aria-live="polite">
-      <div className="row" style={{ gap: 18 }}>
-        <Orb size={104} fast={order.status === "OUT_FOR_DELIVERY"}>
-          <b style={{ fontSize: 34, lineHeight: 1 }}>{finished ? <Icon name={order.status === "DELIVERED" ? "check" : "cross"} size={34} /> : order.eta_remaining_min}</b>
-          {!finished && <span className="mut" style={{ fontSize: 12, fontWeight: 600 }}>min away</span>}
-        </Orb>
-        <div>
-          <div className="serif" style={{ fontSize: 27, lineHeight: 1.15 }}>{TITLE[order.status]}</div>
+      <div className="between">
+        <div style={{ minWidth: 0 }}>
+          <h3 style={{ fontSize: 22 }}>{TITLE[order.status]}</h3>
           <div className="mut small">{order.restaurant_name} · {rs(order.total)}</div>
         </div>
+        {!finished && <div style={{ textAlign: "center", flexShrink: 0 }}><b style={{ fontSize: 32, lineHeight: 1 }}>{order.eta_remaining_min}</b><div className="mut small">min left</div></div>}
       </div>
+      {!finished && <Road progress={order.status === "OUT_FOR_DELIVERY" ? 1 - order.eta_remaining_min / Math.max(ride.current, 1) : 0} moving={order.status === "OUT_FOR_DELIVERY"} />}
       {order.status !== "CANCELLED" && (
         <div className="stages">
           {STAGES.map(([k, name], i) => (
@@ -266,17 +310,31 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
   );
 }
 
-export function OrdersPage() {
+export function OrdersPage({ onReorder, onBrowse }: { onReorder: (o: Order) => void; onBrowse: () => void }) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState("");
   useEffect(() => { api<Order[]>("orders").then(setOrders, (e) => setError(e.message)); }, []);
+  const live = (o: Order) => o.status !== "DELIVERED" && o.status !== "CANCELLED";
+  const done = (next: Order) => { if (!live(next)) setOrders((all) => all?.map((o) => (o.order_id === next.order_id ? next : o)) ?? null); };
   return (
     <div className="scroll">
-      <div className="page stack">
-        <h1 className="serif" style={{ fontSize: 40 }}>Your orders</h1>
+      <div className="page stack" style={{ gap: 16 }}>
+        <h1 style={{ fontSize: 30, alignSelf: "flex-start" }} data-spot="orders">Your orders</h1>
         {error && <p className="err" role="alert">{error}</p>}
-        {orders?.length === 0 && <p className="mut">No orders yet. Tell Genie what you&apos;re craving.</p>}
-        {orders?.map((o) => <Tracker key={o.order_id} order={o} />)}
+        {!orders && !error && <div className="bone" style={{ height: 220 }} />}
+        {orders?.length === 0 && <div className="home" style={{ minHeight: 300 }}><Icon name="orders" size={34} /><p className="mut">No orders yet. Your first one will show up here.</p><button className="pill" onClick={onBrowse}>See what&apos;s nearby</button></div>}
+        {orders?.filter(live).map((o) => <Tracker key={o.order_id} order={o} onChange={done} />)}
+        {orders?.filter((o) => !live(o)).map((o) => (
+          <article key={o.order_id} className="card stack">
+            <div className="row">
+              <img className="thumb" src={photo(o.items[0].name)} alt="" />
+              <div style={{ flex: 1, minWidth: 0 }}><b>{o.restaurant_name}</b><div className="mut small">{new Date(o.placed_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</div></div>
+              <span className={`tag${o.status === "CANCELLED" ? " stop" : ""}`}>{o.status === "CANCELLED" ? "Cancelled" : "Delivered"}</span>
+            </div>
+            <p className="small">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
+            <div className="between"><b>{rs(o.total)}</b><button className="pill" onClick={() => onReorder(o)}><Icon name="again" size={16} />Order again</button></div>
+          </article>
+        ))}
       </div>
     </div>
   );

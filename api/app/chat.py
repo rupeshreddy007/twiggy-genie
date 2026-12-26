@@ -1,6 +1,7 @@
 import json
 import logging
 import uuid
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -14,9 +15,11 @@ from .db import Session
 from .genie import Genie
 from .llm import Gemini
 from .models import ChatSession, User
+from .ordering import now
 
 log = logging.getLogger("twiggy.chat")
 router = APIRouter(prefix="/api/chat")
+KEEP = timedelta(days=7)
 _busy: set[uuid.UUID] = set()  # one message at a time per user
 
 
@@ -24,6 +27,8 @@ class ChatIn(BaseModel):
     message: str = Field("", max_length=1000)
     session_id: uuid.UUID | None = None
     via: Literal["text", "voice", "button"] = "text"
+    # What the user is looking at, so "what's good here?" makes sense.
+    screen: str = Field("", pattern=r"^(|home|search|orders|profile|genie|menu:R\d{1,6})$")
 
 
 async def _load(user: User, session_id: uuid.UUID | None) -> ChatSession:
@@ -57,7 +62,9 @@ async def chat(body: ChatIn, request: Request, user: User = Depends(current_user
         try:
             yield _sse({"type": "session", "session_id": str(session.id)})
             message = body.message.strip() or "Confirm"
-            async for event in genie.turn(user, token, session, message, body.via):
+            async for event in genie.turn(
+                user, token, session, message, body.via, body.screen
+            ):
                 yield _sse(event)
         except Exception:
             log.exception("chat turn failed")
@@ -72,6 +79,27 @@ async def chat(body: ChatIn, request: Request, user: User = Depends(current_user
         stream(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.post("/resume")
+async def resume(user: User = Depends(current_user)):
+    """The last conversation, so Genie picks up where they left off after a refresh.
+
+    The order card is gone from the screen by then, so a 'yes' must not place it: any waiting
+    confirmation is dropped, and the user is shown a fresh preview when they ask."""
+    async with Session() as db:
+        chat = await db.scalar(
+            select(ChatSession)
+            .where(ChatSession.user_id == user.id, ChatSession.created_at > now() - KEEP)
+            .order_by(ChatSession.created_at.desc()).limit(1)
+        )
+        if chat is None:
+            return {"session_id": None, "messages": []}
+        if user.id not in _busy:
+            chat.state, chat.pending_confirmation_id = "idle", None
+            await db.commit()
+        said = [{"role": m["role"], "text": m["text"]} for m in chat.messages[-12:]]
+        return {"session_id": chat.id, "messages": said}
 
 
 def _sse(event: dict) -> str:

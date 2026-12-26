@@ -73,6 +73,12 @@ TWIGGY_URL=https://YOUR-API uv run pytest tests/test_mcp.py   # the same MCP che
 
 The suite talks to a real server over HTTP with the official MCP client. It covers allergen spellings, every diet, closed restaurants at each step, fake, expired, reused, stale and stolen confirmation ids, eight simultaneous `place_order` calls, both budget rules, all eight injected restaurants, and privacy between users.
 
+## The shop
+
+- The home page shows only dishes that fit the person's diet and allergies: quickest, highest rated, cheapest, past orders, and every restaurant in their city.
+- Sizes of one dish are grouped, so a menu lists "Medu Vada, 4 options" once. Dishes that break someone's food rules stay visible but separate, with the reason.
+- Dish photos are openly licensed. `/credits` names each photographer. They show the dish, not a specific restaurant's plate.
+
 ## Accounts
 
 - Email sign-up creates no account until a 6-digit emailed code is entered. Google sign-in uses the authorization-code flow with PKCE, state and nonce.

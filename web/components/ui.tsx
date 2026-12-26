@@ -11,6 +11,14 @@ const PATHS: Record<string, string> = {
   spark: "M12 3l2 6.5L20.5 12 14 14l-2 7-2-7-6.5-2L10 9.5z",
   user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1.2-4 4.2-6 8-6s6.8 2 8 6",
   sun: "M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5",
+  home: "M4 11l8-7 8 7M6 10v10h12V10",
+  pin: "M12 21s7-6.2 7-11.5a7 7 0 10-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z",
+  clock: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7.5V12l3 2",
+  star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5L12 16.3 7 19l1.1-5.5L4 9.7 9.6 9z",
+  shield: "M12 3l7 3v5.5c0 4.5-3 7.7-7 9.5-4-1.8-7-5-7-9.5V6zM9 12l2.2 2.2L15.2 10",
+  again: "M4 12a8 8 0 108-8 8 8 0 00-6 2.7L4 9M4 4v5h5",
+  right: "M9 5l7 7-7 7",
+  orders: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   bag: "M6 8h12l1 12H5zM9 8V6.5a3 3 0 016 0V8",
 };
 
@@ -36,9 +44,9 @@ export function Orb({ size, fast, children }: { size: number; fast?: boolean; ch
 export function Stepper({ value, name, onChange }: { value: number; name: string; onChange: (n: number) => void }) {
   return (
     <div className="qty">
-      <button className="pill icon" aria-label={`One less ${name}`} onClick={() => onChange(value - 1)}>−</button>
+      <button aria-label={`One less ${name}`} onClick={() => onChange(value - 1)}>−</button>
       <b aria-live="polite">{value}</b>
-      <button className="pill icon" aria-label={`One more ${name}`} disabled={value >= 20} onClick={() => onChange(value + 1)}>+</button>
+      <button aria-label={`One more ${name}`} disabled={value >= 20} onClick={() => onChange(value + 1)}>+</button>
     </div>
   );
 }
@@ -67,7 +75,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     <div className="sheet" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal aria-label={title} tabIndex={-1} className="stack rise">
         <div className="between">
-          <h2 className="serif" style={{ fontSize: 30 }}>{title}</h2>
+          <h2 style={{ fontSize: 23 }}>{title}</h2>
           <button className="pill icon" aria-label="Close" onClick={onClose}><Icon name="cross" /></button>
         </div>
         {children}

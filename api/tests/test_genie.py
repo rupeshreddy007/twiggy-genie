@@ -9,9 +9,10 @@ from sqlalchemy import select
 
 from app.auth import find_token
 from app.db import Session
-from app.genie import Genie, is_no, is_yes, question_for
+from app.genie import Genie, Mood, is_no, is_yes, question_for
 from app.llm import Reply, ToolUse
 from app.models import ChatSession, Order
+from app.persona import persona
 
 from .conftest import needs_db
 
@@ -252,3 +253,56 @@ async def test_no_preview_of_the_old_cart_when_adding_fails(talk):
         both = [("add_to_cart", {"dish_id": "D9999999"}), ("preview_order", {})]
         await say("add a lassi too", {"dish": "lassi"}, both, "I couldn't find a lassi.")
         assert "preview" not in say.types and say.chat.state == "idle"
+
+
+async def test_moods_are_shown_and_never_spoken(talk):
+    async with talk() as say:
+        await say("hi", {"kind": "small_talk"}, "[playful] Hello there.")
+        assert say.text == "Hello there."
+        assert {"type": "mood", "mood": "playful"} in say.events
+        assert say.chat.messages[-1]["text"] == "Hello there."
+
+
+def test_mood_tag_split_across_chunks():
+    mood, said, felt = Mood(), "", None
+    for part in ["[", "exc", "ited", "] Fou", "nd it [really]."]:
+        f, words = mood.feed(part)
+        felt, said = felt or f, said + words
+    assert (felt, said) == ("excited", "Found it [really].")
+    assert Mood().feed("No tag here") == (None, "No tag here")
+    assert Mood().feed("[ok", last=True) == (None, "[ok")
+    assert Mood().feed("[weird] hm") == (None, "hm")
+
+
+async def test_he_remembers_what_you_tell_him_once(talk):
+    async with talk() as say:
+        fact = {"kind": "small_talk", "remember": "Hates coriander"}
+        await say("I can't stand coriander", fact, "Noted.")
+        assert "remembered" in say.types
+        await say("no coriander, really", fact, "Got it.")
+        assert "remembered" not in say.types
+        assert "Hates coriander" in say.llm.seen[0][0]
+
+
+async def test_he_points_only_at_real_things(talk):
+    async with talk() as say:
+        show = [("show_on_screen", {"place": "dish", "id": "D0001"})]
+        await say("where is that dosa?", {"kind": "ask_question"}, show, "Right here.")
+        event = next(e for e in say.events if e["type"] == "show")
+        assert event["dish_id"] == "D0001" and event["restaurant_id"].startswith("R")
+        fake = [("show_on_screen", {"place": "restaurant", "id": "R99999"})]
+        await say("show me", {"kind": "ask_question"}, fake, "I can't find it.")
+        assert "show" not in say.types
+
+
+async def test_habits_need_more_than_one_order(talk):
+    async with talk() as say:
+        async with Session() as db:
+            assert (await persona(db, say.user)).bond == "new"
+        for _ in range(3):
+            await say("dosa", *ORDER)
+            await say("yes")
+        async with Session() as db:
+            p = await persona(db, say.user)
+        assert p.orders == 3 and p.bond == "friend" and p.favourite == "Mysore Masala Dosa"
+        assert any("spicy" in h for h in p.habits) and "Mysore Masala Dosa" in p.greeting

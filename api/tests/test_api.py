@@ -4,6 +4,11 @@ import uuid
 import httpx
 import pytest
 
+from app.auth import find_token
+from app.db import Session
+from app.models import ChatSession
+from app.persona import remember
+
 from .conftest import needs_db
 from .mailbox import PASSWORD, emailed_code
 
@@ -86,3 +91,56 @@ async def test_live_tracking_stream(http):
 async def test_nothing_works_without_a_token(http):
     for path in ("/profile", "/cart", "/orders", "/search", "/tokens", "/restaurants/R001/menu"):
         assert (await http.get(path)).status_code == 401
+
+
+async def test_the_storefront_shows_only_safe_food(http):
+    await account(http, diet="veg", allergens=["peanut"], city="Mumbai")
+    home = (await http.get("/home")).json()
+    for shelf in ("fast", "top", "cheap"):
+        dishes = home[shelf]
+        assert dishes and all(d["allowed"] and d["diet"] == "veg" for d in dishes)
+        assert not any("peanut" in d["allergens"] for d in dishes)
+        names = [d["name"].split(" (")[0] for d in dishes]
+        assert len(set(names)) == len(names)
+    opens = [r["is_open"] for r in home["restaurants"]]
+    assert opens == sorted(opens, reverse=True) and len(opens) == 20
+    place = next(r for r in home["restaurants"] if r["safe_dishes"])
+    menu = (await http.get(f"/restaurants/{place['restaurant_id']}/menu")).json()
+    assert place["safe_dishes"] == sum(d["allowed"] for d in menu["dishes"])
+
+
+async def test_a_refreshed_chat_comes_back_without_a_waiting_order(http):
+    _, _ = await account(http)
+    me = await find_user(http)
+    async with Session() as db:
+        db.add(ChatSession(
+            user_id=me.id, state="awaiting_yes", pending_confirmation_id="conf_x",
+            messages=[{"role": "user", "text": "dosa"}, {"role": "genie", "text": "Say yes"}],
+        ))
+        await db.commit()
+    back = (await http.post("/chat/resume")).json()
+    assert [m["text"] for m in back["messages"]] == ["dosa", "Say yes"]
+    async with Session() as db:
+        chat = await db.get(ChatSession, uuid.UUID(back["session_id"]))
+    assert chat.state == "idle" and chat.pending_confirmation_id is None
+
+
+async def test_notes_can_be_seen_and_forgotten_only_by_their_owner(http):
+    await account(http)
+    me = await find_user(http)
+    async with Session() as db:
+        note = await remember(db, me, "Hates coriander")
+    assert (await http.get("/persona")).json()["notes"][0]["text"] == "Hates coriander"
+    mine = http.headers["Authorization"]
+    await account(http)
+    assert (await http.get("/persona")).json()["notes"] == []
+    await http.delete(f"/persona/notes/{note.id}")
+    http.headers["Authorization"] = mine
+    assert len((await http.get("/persona")).json()["notes"]) == 1
+    assert (await http.delete(f"/persona/notes/{note.id}")).status_code == 204
+    assert (await http.get("/persona")).json()["notes"] == []
+
+
+async def find_user(http):
+    async with Session() as db:
+        return (await find_token(db, http.headers["Authorization"].removeprefix("Bearer ")))[0]

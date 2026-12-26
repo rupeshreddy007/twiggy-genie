@@ -15,6 +15,7 @@ export type Dish = {
   restaurant_id: string;
   price: number;
   diet: string;
+  jain_ok: boolean;
   spice_level: number;
   allergens: string[];
   rating: number;
@@ -33,6 +34,9 @@ export type Restaurant = {
   eta_min: number | null;
   matching_dishes?: Dish[];
 };
+export type Storefront = Restaurant & { safe_dishes: number; from_price: number | null; known_for: string[] };
+export type ShelfDish = Dish & { restaurant_name: string };
+export type HomeData = { safe_dishes: number; fast: ShelfDish[]; top: ShelfDish[]; cheap: ShelfDish[]; restaurants: Storefront[] };
 export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean } | null;
   items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number }[];
@@ -62,6 +66,8 @@ export type Order = {
   can_cancel: boolean;
   timeline: { status: string; at: string }[];
 };
+export type Persona = { orders: number; bond: "new" | "friend" | "old_friend"; habits: string[]; notes: { id: string; text: string }[]; favourite: string | null; greeting: string };
+export type Shown = { place: string; restaurant_id?: string; dish_id?: string; name?: string };
 export type ToolLine = { tool: string; line?: string; ok?: boolean; ms?: number; args?: object };
 export type ChatEvent =
   | { type: "session"; session_id: string }
@@ -73,6 +79,9 @@ export type ChatEvent =
   | { type: "preview"; preview: Preview }
   | { type: "second"; total: number; reasons: string[] }
   | { type: "order"; order: Order }
+  | { type: "mood"; mood: string }
+  | ({ type: "show" } & Shown)
+  | { type: "remembered"; id: string; text: string }
   | { type: "error"; message: string }
   | { type: "done"; state: string; tool_calls: number; ms: number };
 
@@ -108,7 +117,7 @@ export async function api<T>(path: string, method = "GET", body?: object): Promi
 
 /** Sends one chat message and hands over each server event as it arrives. */
 export async function chat(
-  body: { message: string; session_id?: string; via: "text" | "voice" | "button" },
+  body: { message: string; session_id?: string; via: "text" | "voice" | "button"; screen?: string },
   on: (e: ChatEvent) => void,
 ) {
   const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify(body) });

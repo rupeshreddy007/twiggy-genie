@@ -182,8 +182,8 @@ Words outside these lists, such as "comfort food", are still the model's judgeme
 2. **Brevo:** verify a sender address and create an API key. It sends the sign-up and reset codes.
 3. **Google Cloud:** create an OAuth client of type "Web application". Add the redirect URIs `http://localhost:3000/auth/google/callback` and `https://YOUR-SITE/auth/google/callback`. The app asks only for `openid email`. Its privacy page is `/privacy`.
 4. **Render:** New → Blueprint → this repo. Set `DATABASE_URL`, `GEMINI_API_KEY`, `BREVO_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and optionally `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` (test keys start with `rzp_test_`). Migrations and seeding run on start.
-5. **Vercel:** import the repo with root directory `web`. Set `API_URL` to the Render URL and `PROXY_SECRET` to the value Render generated.
-6. **Keep it awake:** point an uptime monitor at `/api/health` every 5 minutes. As a backup, set the GitHub repository variable `API_URL`, which turns on the keep-warm workflow.
+5. **Web:** the same Blueprint also creates `twiggy-web` on Render. Set its `API_URL` to the public address of `twiggy-api`; `PROXY_SECRET` is shared for you. Then set `WEB_URL` and `PUBLIC_URL` on `twiggy-api`. To use Vercel instead, import the repo with root directory `web`, set `API_URL` and `PROXY_SECRET` there, and delete `twiggy-web` from Render.
+6. **Sleeping:** free Render services sleep after 15 minutes without visitors, and the first request after that takes about a minute. Render gives 750 free hours a month across the workspace. With only the API on Render you can keep it awake (an uptime monitor on `/api/health` every 5 minutes, or the GitHub repository variable `API_URL`, which turns on the keep-warm workflow). With both services on Render, do not keep them awake, or the hours run out before the month ends.
 
 ## Assumptions
 

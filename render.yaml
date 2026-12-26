@@ -24,3 +24,19 @@ services:
       - { key: RAZORPAY_KEY_ID, sync: false }
       - { key: RAZORPAY_KEY_SECRET, sync: false }
       - { key: PROXY_SECRET, generateValue: true } # copy the value into Vercel
+
+  # The web app. It can also go on Vercel (root directory `web`, same two variables).
+  - type: web
+    name: twiggy-web
+    runtime: node
+    rootDir: web
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /privacy
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: API_URL, sync: false } # the public address of twiggy-api, no trailing slash
+      - key: PROXY_SECRET
+        fromService: { type: web, name: twiggy-api, envVarKey: PROXY_SECRET }

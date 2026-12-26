@@ -5,35 +5,30 @@ import httpx
 import pytest
 
 from .conftest import needs_db
+from .mailbox import PASSWORD, emailed_code
 
 pytestmark = needs_db  # signs up accounts, so keep it off a deployed server
 
 
 @pytest.fixture
 async def http(base):
-    async with httpx.AsyncClient(base_url=f"{base}/api", timeout=30) as client:
+    # Each test is its own visitor, so tests don't share a rate limit.
+    visitor = {"X-Twiggy-Proxy": "test-proxy", "X-Client-IP": uuid.uuid4().hex}
+    async with httpx.AsyncClient(base_url=f"{base}/api", timeout=30, headers=visitor) as client:
         yield client
 
 
 async def account(http, **extra):
     email = f"{uuid.uuid4().hex}@example.com"
-    body = {"email": email, "password": "correct horse", "city": "Pune", "diet": "veg", **extra}
+    body = {"email": email, "password": PASSWORD, "city": "Pune", "diet": "veg", **extra}
     reply = await http.post("/auth/signup", json=body)
+    assert reply.status_code == 202, reply.text
+    reply = await http.post(
+        "/auth/verify", json={**reply.json(), "code": await emailed_code(email)}
+    )
     assert reply.status_code == 201, reply.text
     http.headers["Authorization"] = f"Bearer {reply.json()['token']}"
     return email, reply.json()["profile"]
-
-
-async def test_sign_up_log_in_log_out(http):
-    email, profile = await account(http, allergens=["Peanuts"], budget=500, address="12 MG Road")
-    assert profile["allergens"] == ["peanut"] and profile["address"] == "12 MG Road"
-    good = {"email": email.upper(), "password": "correct horse"}
-    assert (await http.post("/auth/login", json=good)).status_code == 200
-    bad = {"email": email, "password": "wrong"}
-    assert (await http.post("/auth/login", json=bad)).status_code == 401
-    assert (await http.post("/auth/signup", json={**good, "city": "Pune", "diet": "veg"})).status_code == 409
-    assert (await http.post("/auth/logout")).status_code == 204
-    assert (await http.get("/profile")).status_code == 401
 
 
 async def test_profile_change_blocks_a_previewed_cart(http):

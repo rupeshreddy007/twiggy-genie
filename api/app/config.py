@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     eval_token_ttl_hours: int = 24
     eval_tokens_per_minute: int = 120
 
+    # Accounts. Without these, email sign-up and Google sign-in answer 503.
+    brevo_api_key: str = ""
+    mail_from: str = ""
+    dev_mail_dir: str = ""  # local only: without a Brevo key, write emails here
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_token_url: str = "https://oauth2.googleapis.com/token"
+    proxy_secret: str = ""  # shared with the web app, so it can vouch for a visitor's address
+
     # Genie
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"

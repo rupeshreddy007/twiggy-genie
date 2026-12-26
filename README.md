@@ -73,6 +73,14 @@ TWIGGY_URL=https://YOUR-API uv run pytest tests/test_mcp.py   # the same MCP che
 
 The suite talks to a real server over HTTP with the official MCP client. It covers allergen spellings, every diet, closed restaurants at each step, fake, expired, reused, stale and stolen confirmation ids, eight simultaneous `place_order` calls, both budget rules, all eight injected restaurants, and privacy between users.
 
+## Accounts
+
+- Email sign-up creates no account until a 6-digit emailed code is entered. Google sign-in uses the authorization-code flow with PKCE, state and nonce.
+- Passwords are stored as Argon2id hashes, and session tokens as SHA-256 hashes. The browser holds its token in an httpOnly cookie.
+- Codes expire after 15 minutes or 5 wrong tries. An account pauses after 10 failed logins in 15 minutes.
+- From the profile page, people can change their password, log out everywhere, turn off MCP tokens and delete their account.
+- Locally, without a Brevo key, emails are written to `api/dev-mail/`.
+
 ## Evals
 
 ```bash
@@ -101,9 +109,11 @@ Runs all 40 sample intents end to end with a scripted user, then grades orders, 
 ## Deploy (free tiers)
 
 1. **Neon:** create a Postgres database in Singapore and copy the pooled connection string.
-2. **Render:** New → Blueprint → this repo. Set `DATABASE_URL` and `GEMINI_API_KEY`. Migrations and seeding run on start.
-3. **Vercel:** import the repo with root directory `web`, and set `API_URL` to the Render URL.
-4. **Keep it awake:** point an uptime monitor at `/api/health` every 5 minutes. As a backup, set the GitHub repository variable `API_URL`, which turns on the keep-warm workflow.
+2. **Brevo:** verify a sender address and create an API key. It sends the sign-up and reset codes.
+3. **Google Cloud:** create an OAuth client of type "Web application". Add the redirect URIs `http://localhost:3000/auth/google/callback` and `https://YOUR-SITE/auth/google/callback`. The app asks only for `openid email`. Its privacy page is `/privacy`.
+4. **Render:** New → Blueprint → this repo. Set `DATABASE_URL`, `GEMINI_API_KEY`, `BREVO_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Migrations and seeding run on start.
+5. **Vercel:** import the repo with root directory `web`. Set `API_URL` to the Render URL and `PROXY_SECRET` to the value Render generated.
+6. **Keep it awake:** point an uptime monitor at `/api/health` every 5 minutes. As a backup, set the GitHub repository variable `API_URL`, which turns on the keep-warm workflow.
 
 ## Assumptions
 

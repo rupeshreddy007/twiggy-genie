@@ -9,6 +9,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import asynccontextmanager
 
@@ -17,6 +18,15 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://twiggy@127.0.0.1:55432/twiggy_test"
 )
 os.environ["EVAL_TOKENS_PER_MINUTE"] = "100000"
+MAIL = tempfile.mkdtemp(prefix="twiggy-mail-")
+with socket.socket() as _s:
+    _s.bind(("127.0.0.1", 0))
+    GOOGLE_PORT = _s.getsockname()[1]
+os.environ |= {
+    "BREVO_API_KEY": "", "DEV_MAIL_DIR": MAIL, "PROXY_SECRET": "test-proxy", "GOOGLE_CLIENT_ID": "test-client",
+    "GOOGLE_CLIENT_SECRET": "test-secret",
+    "GOOGLE_TOKEN_URL": f"http://127.0.0.1:{GOOGLE_PORT}/token",
+}
 
 import httpx
 import httpx2

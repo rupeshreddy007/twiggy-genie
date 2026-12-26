@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from .accounts import router as accounts_router
 from .chat import router as chat_router
 from .db import engine
 from .errors import Refusal
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Twiggy API", version="1.0.0", lifespan=lifespan, redirect_slashes=False)
 app.include_router(router)
+app.include_router(accounts_router)
 app.include_router(chat_router)
 
 STATUS = {"NOT_FOUND": 404, "INVALID_INPUT": 400, "QUANTITY_INVALID": 400}

@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .config import settings
 from .db import get_session
 from .models import AccessToken, User
 from .ordering import now
@@ -90,6 +91,12 @@ class RateLimit:
         # The host's proxy appends the address it saw, so the last entry is the trustworthy one.
         forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
         key = forwarded or (request.client.host if request.client else "unknown")
+        # Everyone on the web app arrives through its server, so it passes on who is asking.
+        vouched = request.headers.get("x-twiggy-proxy", "").encode()
+        if settings.proxy_secret and secrets.compare_digest(
+            vouched, settings.proxy_secret.encode()
+        ):
+            key = request.headers.get("x-client-ip") or key
         window, at = self.seen[key], time.monotonic()
         while window and at - window[0] > 60:
             window.popleft()

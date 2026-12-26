@@ -31,7 +31,8 @@ class User(Base):
     )
     id: Mapped[uuid.UUID] = _uuid()
     email: Mapped[str | None] = mapped_column(unique=True)  # null for eval users
-    password_hash: Mapped[str | None]
+    password_hash: Mapped[str | None]  # null for eval users and Google-only accounts
+    google_sub: Mapped[str | None] = mapped_column(unique=True)
     address: Mapped[str]
     city: Mapped[str]
     lat: Mapped[float]
@@ -54,6 +55,33 @@ class AccessToken(Base):
     kind: Mapped[str]
     expires_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class AuthCode(Base):
+    """A sign-up, reset or Google sign-in waiting to be finished."""
+
+    __tablename__ = "auth_codes"
+    __table_args__ = (
+        CheckConstraint("purpose in ('signup','reset','google')", name="auth_codes_purpose"),
+        Index("ix_auth_codes_email", "email", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    email: Mapped[str]
+    purpose: Mapped[str]
+    code_hash: Mapped[str]
+    payload: Mapped[dict]
+    attempts: Mapped[int] = mapped_column(server_default=text("0"), default=0)
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class LoginFailure(Base):
+    __tablename__ = "login_failures"
+    __table_args__ = (Index("ix_login_failures_email", "email", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    email: Mapped[str]
     created_at: Mapped[datetime] = _created()
 
 

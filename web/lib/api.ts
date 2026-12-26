@@ -6,6 +6,8 @@ export type Profile = {
   allergens: string[];
   budget: number | null;
   language: "en" | "hinglish";
+  has_password: boolean;
+  has_google: boolean;
 };
 export type Dish = {
   dish_id: string;
@@ -88,7 +90,7 @@ export class ApiError extends Error {
 async function fail(r: Response): Promise<never> {
   const body = await r.json().catch(() => ({}));
   const detail = Array.isArray(body.detail)
-    ? body.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.at(-1)}: ${d.msg}`).join(". ")
+    ? body.detail.map((d: { loc: string[]; msg: string }) => d.msg.startsWith("Value error, ") ? d.msg.slice(13) : `${d.loc.at(-1)}: ${d.msg}`).join(". ")
     : body.detail;
   throw new ApiError(
     body.error?.message ?? detail ?? "Something went wrong. Please try again.",

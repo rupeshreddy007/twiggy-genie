@@ -5,9 +5,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field
 from sqlalchemy import select, text, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import catalogue, ordering, rules
@@ -15,9 +14,7 @@ from .auth import (
     RateLimit,
     current,
     current_user,
-    hash_password,
     issue_token,
-    password_ok,
 )
 from .config import settings
 from .db import Session, get_session
@@ -37,14 +34,7 @@ async def web_only(found=Depends(current)) -> User:
 
 
 Person = Annotated[User, Depends(web_only)]
-Email = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
-    ),
-]
 eval_limit = RateLimit(settings.eval_tokens_per_minute)
-login_limit = RateLimit(20)
 
 
 @router.get("/health")
@@ -67,18 +57,6 @@ class ProfileIn(BaseModel):
     language: str | None = Field(None, pattern="^(en|hinglish)$")
 
 
-class SignUp(ProfileIn):
-    email: Email
-    password: str = Field(min_length=8, max_length=128)
-    city: str
-    diet: str
-
-
-class LogIn(BaseModel):
-    email: Email
-    password: str = Field(max_length=128)
-
-
 class EvalProfile(BaseModel):
     diet: str
     allergens: list[str] = Field(default_factory=list, max_length=30)
@@ -94,12 +72,15 @@ class ProfileOut(BaseModel):
     allergens: list[str]
     budget: int | None
     language: str
+    has_password: bool
+    has_google: bool
 
 
 def profile_out(u: User) -> ProfileOut:
     return ProfileOut(
         email=u.email, address=u.address, city=u.city, diet=u.diet, allergens=u.allergens,
-        budget=u.default_budget, language=u.language,
+        budget=u.default_budget, language=u.language, has_password=u.password_hash is not None,
+        has_google=u.google_sub is not None,
     )
 
 
@@ -161,36 +142,6 @@ async def eval_token(body: EvalProfile, db: DB):
     token = issue_token(db, user, "eval", timedelta(hours=settings.eval_token_ttl_hours))
     await db.commit()
     return {"token": token}
-
-
-@router.post("/auth/signup", status_code=201, dependencies=[Depends(login_limit)])
-async def signup(body: SignUp, db: DB):
-    user = _new_user(email=body.email, password_hash=hash_password(body.password))
-    await _apply(db, user, body)
-    db.add(user)
-    try:
-        await db.flush()
-    except IntegrityError:
-        raise HTTPException(409, "An account with that email already exists.") from None
-    token = issue_token(db, user, "web")
-    await db.commit()
-    return {"token": token, "profile": profile_out(user)}
-
-
-@router.post("/auth/login", dependencies=[Depends(login_limit)])
-async def login(body: LogIn, db: DB):
-    user = await db.scalar(select(User).where(User.email == body.email))
-    if not password_ok(user.password_hash if user else None, body.password):
-        raise HTTPException(401, "Email or password is wrong.")
-    token = issue_token(db, user, "web")
-    await db.commit()
-    return {"token": token, "profile": profile_out(user)}
-
-
-@router.post("/auth/logout", status_code=204)
-async def logout(db: DB, found=Depends(current)):
-    found[1].revoked_at = ordering.now()
-    await db.commit()
 
 
 @router.get("/profile")

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ALLERGENS, api, CITIES, DIETS, type Profile, rs } from "@/lib/api";
 import { Icon, Orb } from "./ui";
 
@@ -53,56 +53,201 @@ function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => 
   );
 }
 
+type Mode = "login" | "signup" | "code" | "forgot" | "reset" | "join";
+const FROM_GOOGLE: Record<string, string> = {
+  failed: "Google sign-in didn't work. Please try again.",
+  password: "This email already has an account. Log in with your password.",
+  unavailable: "Google sign-in isn't set up yet. Use your email instead.",
+};
+
+function GoogleButton() {
+  return (
+    <a className="pill" style={{ minHeight: 54, borderRadius: 27, textDecoration: "none", color: "inherit" }} href="/auth/google">
+      <svg aria-hidden width={20} height={20} viewBox="0 0 48 48">
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M47 24.6c0-1.6-.2-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 32 47 24.6z" />
+        <path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 010-9.2l-7.9-6.2a24 24 0 000 21.6l7.9-6.2z" />
+        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z" />
+      </svg>
+      Continue with Google
+    </a>
+  );
+}
+
+function PasswordField({ value, onChange, fresh, label }: { value: string; onChange: (v: string) => void; fresh?: boolean; label: string }) {
+  const [shown, setShown] = useState(false);
+  const id = useId();
+  return (
+    <div>
+      <label className="label" htmlFor={id}>{label}</label>
+      <div className="row">
+        <input id={id} className="field" type={shown ? "text" : "password"} required minLength={fresh ? 10 : undefined} maxLength={128}
+          autoComplete={fresh ? "new-password" : "current-password"} value={value} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" className="pill" style={{ minHeight: 54 }} aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}<span className="sr"> password</span></button>
+      </div>
+      {fresh && <p className="mut small" style={{ marginTop: 6 }}>10 characters or more. A few words together work well.</p>}
+    </div>
+  );
+}
+
 export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
-  const [joining, setJoining] = useState(false);
+  const [from] = useState(() => new URLSearchParams(location.search).get("signin") ?? "");
+  const [mode, setMode] = useState<Mode>(from === "join" ? "join" : "login");
+  const [google, setGoogle] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [challenge, setChallenge] = useState("");
   const [rules, setRules] = useState<Rules>({ diet: "veg", allergens: [], city: "Bengaluru", address: "", budget: 500 });
-  const [error, setError] = useState("");
+  const [error, setError] = useState(FROM_GOOGLE[from] ?? "");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const body = joining ? { email, password, ...rules } : { email, password };
-      const { profile } = await api<{ profile: Profile }>(joining ? "auth/signup" : "auth/login", "POST", body);
-      onDone(profile);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
+  useEffect(() => {
+    if (from) history.replaceState(null, "", "/");
+    api<{ google_client_id: string }>("auth/options").then((o) => setGoogle(!!o.google_client_id)).catch(() => {});
+  }, [from]);
+
+  function go(to: Mode) {
+    setMode(to); setError(""); setNote(""); setCode("");
+    if (to === "reset" || to === "login") setPassword("");
   }
+  const done = (r: { profile: Profile }) => onDone(r.profile);
+  async function sendCode(to: "code" | "reset") {
+    const path = to === "code" ? "auth/signup" : "auth/forgot";
+    const r = await api<{ challenge: string }>(path, "POST", to === "code" ? { email, password, ...rules } : { email });
+    setChallenge(r.challenge);
+  }
+  async function attempt(work: () => Promise<void>) {
+    setBusy(true); setError(""); setNote("");
+    try { await work(); } catch (e) { setError((e as Error).message); }
+    setBusy(false);
+  }
+  const submit = () => attempt(async () => {
+    if (mode === "login") done(await api("auth/login", "POST", { email, password }));
+    if (mode === "join") done(await api("auth/google/finish", "POST", rules));
+    if (mode === "code") done(await api("auth/verify", "POST", { challenge, code }));
+    if (mode === "reset") done(await api("auth/reset", "POST", { challenge, code, password }));
+    if (mode === "signup") { await sendCode("code"); go("code"); }
+    if (mode === "forgot") { await sendCode("reset"); go("reset"); }
+  });
+
+  const TITLE: Record<Mode, React.ReactNode> = {
+    login: <>Hungry? <span className="serif">Just say it.</span></>,
+    signup: <>Create your <span className="serif">account</span></>,
+    join: <>Last step: your <span className="serif">food rules</span></>,
+    code: <>Check your <span className="serif">email</span></>,
+    forgot: <>Forgot your <span className="serif">password?</span></>,
+    reset: <>Choose a new <span className="serif">password</span></>,
+  };
+  const HELP: Record<Mode, string> = {
+    login: "Genie finds food that fits your diet, allergies and budget, and orders only when you say yes.",
+    signup: "Genie can never break your food rules, whatever anyone asks.",
+    join: "Google confirmed your email. Genie can never break these rules, whatever anyone asks.",
+    code: `We sent a 6-digit code to ${email}. It works for 15 minutes.`,
+    forgot: "Enter your email and we'll send you a code.",
+    reset: `If ${email} has an account, we've sent it a 6-digit code.`,
+  };
+  const ACTION: Record<Mode, string> = {
+    login: "Log in", signup: "Send my code", join: "Start ordering", code: "Create account", forgot: "Send a code", reset: "Save and log in",
+  };
+  const asksEmail = mode === "login" || mode === "signup" || mode === "forgot";
+  const asksCode = mode === "code" || mode === "reset";
 
   return (
     <div className="scroll">
-      <form className="page stack" style={{ maxWidth: 440, gap: 18 }} onSubmit={submit}>
-        <div className="home" style={{ minHeight: 0, paddingTop: joining ? 8 : 48 }}>
-          <Orb size={joining ? 72 : 168} />
-          <h1>{joining ? <>Your <span className="serif">food rules</span></> : <>Hungry? <span className="serif">Just say it.</span></>}</h1>
-          <p className="mut">
-            {joining
-              ? "Genie can never break these, whatever anyone asks."
-              : "Genie finds food that fits your diet, allergies and budget, and orders only when you say yes."}
-          </p>
+      <form className="page stack" style={{ maxWidth: 440, gap: 18 }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="home" style={{ minHeight: 0, paddingTop: mode === "login" ? 24 : 8 }}>
+          <Orb size={mode === "login" ? 132 : 72} />
+          <h1>{TITLE[mode]}</h1>
+          <p className="mut" style={{ overflowWrap: "anywhere" }}>{HELP[mode]}</p>
         </div>
-        <div>
-          <label className="label" htmlFor="email">Email</label>
-          <input id="email" className="field" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="password">Password{joining && " (8 characters or more)"}</label>
-          <input id="password" className="field" type="password" required minLength={joining ? 8 : undefined}
-            autoComplete={joining ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        {joining && <RulesForm value={rules} onChange={setRules} />}
+        {google && (mode === "login" || mode === "signup") && (
+          <>
+            <GoogleButton />
+            <div className="row mut small" aria-hidden><hr className="rule" style={{ flex: 1 }} />or use email<hr className="rule" style={{ flex: 1 }} /></div>
+          </>
+        )}
+        {asksEmail && (
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input id="email" className="field" type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+        )}
+        {asksCode && (
+          <div>
+            <label className="label" htmlFor="code">6-digit code</label>
+            <input key={mode} id="code" className="field" style={{ fontSize: 24, letterSpacing: 8 }} required autoFocus inputMode="numeric" autoComplete="one-time-code"
+              pattern="[0-9]{6}" title="The 6 digits from the email" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+          </div>
+        )}
+        {(mode === "login" || mode === "signup") && <PasswordField key={mode} label="Password" fresh={mode === "signup"} value={password} onChange={setPassword} />}
+        {mode === "reset" && <PasswordField label="New password" fresh value={password} onChange={setPassword} />}
+        {(mode === "signup" || mode === "join") && <RulesForm value={rules} onChange={setRules} />}
         {error && <p className="err" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? "One moment" : joining ? "Create account" : "Log in"}</button>
-        <button type="button" className="pill" onClick={() => { setJoining(!joining); setError(""); }}>
-          {joining ? "I already have an account" : "New here? Create an account"}
-        </button>
+        {note && <p className="mut" role="status">{note}</p>}
+        <button className="primary" disabled={busy}>{busy ? "One moment" : ACTION[mode]}</button>
+        {mode === "login" && <button type="button" className="pill" onClick={() => go("signup")}>New here? Create an account</button>}
+        {mode === "login" && <button type="button" className="mut" style={{ minHeight: 44, textDecoration: "underline" }} onClick={() => go("forgot")}>Forgot password?</button>}
+        {asksCode && (
+          <button type="button" className="pill" disabled={busy} onClick={() => attempt(async () => {
+            await sendCode(mode === "code" ? "code" : "reset");
+            setCode("");
+            setNote("Sent. Use the newest code. Check spam if you don't see it.");
+          })}>Send a new code</button>
+        )}
+        {mode !== "login" && <button type="button" className="pill" onClick={() => go(mode === "code" ? "signup" : "login")}>{mode === "code" ? "Change my details" : "Back to log in"}</button>}
+        <p className="mut small" style={{ textAlign: "center" }}><a href="/privacy">How we handle your data</a></p>
       </form>
+    </div>
+  );
+}
+
+function Security({ profile, onLogout }: { profile: Profile; onLogout: () => void }) {
+  const [open, setOpen] = useState<"" | "password" | "close">("");
+  const [current, setCurrent] = useState("");
+  const [fresh, setFresh] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  async function attempt(work: () => Promise<void>) {
+    setError("");
+    try { await work(); } catch (e) { setError((e as Error).message); }
+  }
+  const show = (what: typeof open) => { setOpen(open === what ? "" : what); setCurrent(""); setFresh(""); setNote(""); setError(""); };
+  return (
+    <div className="stack">
+      <h2 style={{ fontSize: 20 }}>Your account</h2>
+      <p className="mut small" style={{ overflowWrap: "anywhere" }}>{profile.email}. You sign in with {[profile.has_google && "Google", profile.has_password && "a password"].filter(Boolean).join(" or ")}.</p>
+      {profile.has_password && <button className="pill" aria-expanded={open === "password"} onClick={() => show("password")}>Change password</button>}
+      {open === "password" && (
+        <form className="card stack" onSubmit={(e) => { e.preventDefault(); attempt(async () => {
+          await api("auth/password", "POST", { current, password: fresh });
+          show("");
+          setNote("Password changed. Other devices are logged out.");
+        }); }}>
+          <PasswordField label="Current password" value={current} onChange={setCurrent} />
+          <PasswordField label="New password" fresh value={fresh} onChange={setFresh} />
+          <button className="primary">Save new password</button>
+        </form>
+      )}
+      {note && <p role="status">{note}</p>}
+      {error && <p className="err" role="alert">{error}</p>}
+      <button className="pill" onClick={onLogout}>Log out</button>
+      <button className="pill" onClick={() => attempt(async () => { await api("auth/logout-everywhere", "POST"); location.reload(); })}>Log out on every device</button>
+      <button className="pill" aria-expanded={open === "close"} onClick={() => show("close")}>Delete my account</button>
+      {open === "close" && (
+        <form className="card stack" onSubmit={(e) => { e.preventDefault(); attempt(async () => { await api("auth/close", "POST", { confirm: current }); location.reload(); }); }}>
+          <p>This deletes your profile, cart, orders, chats and tokens. It can&apos;t be undone.</p>
+          {profile.has_password ? <PasswordField label="Your password" value={current} onChange={setCurrent} /> : (
+            <div>
+              <label className="label" htmlFor="confirm">Type your email to confirm</label>
+              <input id="confirm" className="field" required autoComplete="off" value={current} onChange={(e) => setCurrent(e.target.value)} />
+            </div>
+          )}
+          <button className="primary" style={{ background: "var(--stop-bg)", color: "#fff" }}>Delete forever</button>
+        </form>
+      )}
+      <a className="mut small" href="/privacy">How we handle your data</a>
     </div>
   );
 }
@@ -114,6 +259,9 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
   const [message, setMessage] = useState("");
   const [token, setToken] = useState("");
   const [copied, setCopied] = useState(false);
+  const [tokens, setTokens] = useState<{ id: string; created_at: string }[]>([]);
+  const loadTokens = useCallback(() => api<typeof tokens>("tokens").then(setTokens).catch(() => {}), []);
+  useEffect(() => { loadTokens(); }, [loadTokens]);
 
   async function attempt(work: () => Promise<void>) {
     setMessage("");
@@ -149,11 +297,17 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
               </button>
             </>
           ) : (
-            <button className="pill" onClick={() => attempt(async () => setToken((await api<{ token: string }>("tokens", "POST")).token))}>Create a token</button>
+            <button className="pill" onClick={() => attempt(async () => { setToken((await api<{ token: string }>("tokens", "POST")).token); loadTokens(); })}>Create a token</button>
           )}
+          {tokens.map((t) => (
+            <div key={t.id} className="between">
+              <span className="small">Token made {new Date(t.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+              <button className="pill" onClick={() => attempt(async () => { await api(`tokens/${t.id}`, "DELETE"); setToken(""); loadTokens(); })}>Turn off</button>
+            </div>
+          ))}
         </div>
         <hr className="rule" />
-        <div className="between"><span className="mut small">{profile.email}</span><button className="pill" onClick={onLogout}>Log out</button></div>
+        <Security profile={profile} onLogout={onLogout} />
       </div>
     </div>
   );

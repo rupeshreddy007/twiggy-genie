@@ -155,6 +155,10 @@ Everything runs on free tiers. Hosting notes:
 
 ### 5.3 Auth
 - Passwords hashed with Argon2. Tokens are random 32-byte strings, stored only as SHA-256 hashes.
+- (Added 26 December.) Email sign-up needs a 6-digit code before any account row exists: 15 minutes, 5 tries, 5 codes an hour. The code belongs to the browser that asked, so a stranger can't pre-register someone's email with their own password. Replies never reveal whether an email has an account.
+- Google sign-in uses the authorization-code flow with PKCE, state and nonce. The secret stays on the API. New people set food rules before the account is created. Google joins an existing account only for Gmail and Workspace addresses.
+- Reset ends every session and MCP token. 10 failed logins in 15 minutes pause that account. Users can change password, log out everywhere, turn off MCP tokens and delete their account.
+- Email goes through Brevo's HTTPS API, because Render's free plan blocks SMTP.
 - Three token kinds: `web` (login session), `mcp` (created on the profile page, shown once, revocable), `eval` (from `/api/eval/token`, expires in 24 hours).
 - Web: Next.js route handlers proxy to FastAPI and keep the web token in an httpOnly cookie. The browser never holds a token in JavaScript.
 - `/api/eval/token`: validates `diet` against the four values (also accepting `non-veg` and `egg` spellings), normalises allergens, matches `city` case-insensitively with common aliases (400 with the valid list if unknown), stores `budget` if given. The user's location is the centre point of that city's restaurants, computed at seed time.

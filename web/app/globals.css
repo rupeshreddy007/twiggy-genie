@@ -19,6 +19,8 @@ body {
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
+a { color: inherit; }
+a.pill, a.logo { text-decoration: none; }
 button:disabled { opacity: 0.5; cursor: default; }
 ::placeholder { color: var(--mut); opacity: 1; }
 :focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }

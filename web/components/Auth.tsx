@@ -137,7 +137,7 @@ export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
   });
 
   const TITLE: Record<Mode, React.ReactNode> = {
-    login: <>Hungry? <span className="serif">Just say it.</span></>,
+    login: <>Don&apos;t browse. Just ask Genie.</>,
     signup: <>Create your <span className="serif">account</span></>,
     join: <>Last step: your <span className="serif">food rules</span></>,
     code: <>Check your <span className="serif">email</span></>,
@@ -145,7 +145,7 @@ export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
     reset: <>Choose a new <span className="serif">password</span></>,
   };
   const HELP: Record<Mode, string> = {
-    login: "Genie finds food that fits your diet, allergies and budget, and orders only when you say yes.",
+    login: "He searches, compares and builds your order around your diet, allergies and budget. You approve it with one tap.",
     signup: "Genie can never break your food rules, whatever anyone asks.",
     join: "Google confirmed your email. Genie can never break these rules, whatever anyone asks.",
     code: `We sent a 6-digit code to ${email}. It works for 15 minutes.`,
@@ -164,7 +164,7 @@ export function SignIn({ onDone }: { onDone: (p: Profile) => void }) {
     <div className="scroll">
       <form className="page stack" style={{ maxWidth: 440, gap: 18 }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="home" style={{ minHeight: 0, paddingTop: mode === "login" ? 24 : 8 }}>
-          <Orb size={mode === "login" ? 88 : 56} />
+          {mode === "login" ? <div className="lampart"><img src="/genie/lamp.webp" alt="" width={360} height={169} /></div> : <Orb size={56} />}
           <h1>{TITLE[mode]}</h1>
           <p className="mut" style={{ overflowWrap: "anywhere" }}>{HELP[mode]}</p>
         </div>
@@ -291,6 +291,14 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
         <hr className="rule" />
         <div className="between"><span>Genie speaks</span><button className="pill" onClick={onLanguage}>{profile.language === "en" ? "English" : "Hinglish"}</button></div>
         <div className="between"><span>Light or dark</span><button className="pill" onClick={onTheme}>Switch</button></div>
+        <hr className="rule" />
+        <div className="stack">
+          <h2 style={{ fontSize: 20 }}>What Genie may do</h2>
+          <p className="mut small">You stay in charge of anything that costs money. These limits are built in and can&apos;t be talked around.</p>
+          {[["Search and suggest", "Always"], ["Fill your cart", "Always"], ["Place an order", "Only with your yes"], ["Break your food rules", "Never"]].map(([what, when]) => (
+            <div key={what} className="between may"><span>{what}</span><b>{when}</b></div>
+          ))}
+        </div>
         <hr className="rule" />
         <Knows />
         <hr className="rule" />

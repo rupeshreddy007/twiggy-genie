@@ -139,7 +139,8 @@ export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline 
   preview: Preview; second?: string[] | null; live: boolean; busy: boolean; onConfirm: () => void; onDecline: () => void;
 }) {
   return (
-    <div className="card stack rise">
+    <div className={`card stack rise${live ? " approve" : ""}`}>
+      {live && <span className="eyebrow">Needs your approval</span>}
       <div className="between">
         <h2 style={{ fontSize: 21 }}>{preview.cart.restaurant?.name}</h2>
         <span className="tag" style={{ whiteSpace: "nowrap" }}>{preview.eta_min} min</span>
@@ -155,6 +156,7 @@ export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline 
         <>
           {second ? <p className="warn" role="alert">Please confirm once more: {rs(preview.total)} is {reasons(second)}.</p>
             : preview.requires_second_confirmation && <p className="warn">This is {reasons(preview.second_confirmation_reasons)}, so you will be asked twice.</p>}
+          <div className="row small"><span className="tick"><Icon name="check" size={12} /></span>Checked against your food rules</div>
           <button className="primary between" disabled={busy} onClick={onConfirm}>
             <span>{second ? "Yes, order it" : "Confirm order"}</span><span>{rs(preview.total)}</span>
           </button>
@@ -292,11 +294,14 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
       </div>
       {!finished && <Road progress={order.status === "OUT_FOR_DELIVERY" ? 1 - order.eta_remaining_min / Math.max(ride.current, 1) : 0} moving={order.status === "OUT_FOR_DELIVERY"} />}
       {order.status !== "CANCELLED" && (
-        <div className="stages">
+        <ol className="stages" aria-label="Genie is on it">
           {STAGES.map(([k, name], i) => (
-            <div key={k} className={`${i <= at ? "on" : ""}${i === at ? " now" : ""}`}><i /><span>{name}</span></div>
+            <li key={k} className={i < at || order.status === "DELIVERED" ? "on" : i === at ? "now" : ""}>
+              <i>{(i < at || order.status === "DELIVERED") && <Icon name="check" size={12} />}</i><span>{name}</span>
+              <span className="mut small">{i < at || order.status === "DELIVERED" ? "Done" : i === at ? "Now" : ""}</span>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
       <div className="small">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</div>
       {error && <p className="err" role="alert">{error}</p>}

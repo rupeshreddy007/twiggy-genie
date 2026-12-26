@@ -58,6 +58,8 @@ function Shelf({ title, dishes, cart, onAdd, onOpen }: Shared & { title: string;
   );
 }
 
+/** A photo for each of the four ready-made wishes, in the order the copy lists them. */
+const WISH_PHOTOS = ["Chole Bhature", "Idli Sambar", "Veg Thali", "Masala Dosa"];
 const SORTS = [["", "Best for you"], ["eta", "Fastest"], ["rating", "Top rated"], ["price", "Low price"]] as const;
 
 export function HomePage({ rules, copy, cart, onAdd, onAsk, onOpen, onCuisine, onRules, onReorder }: Shared & {
@@ -90,21 +92,34 @@ export function HomePage({ rules, copy, cart, onAdd, onAsk, onOpen, onCuisine, o
     return all;
   }, [data, sort]);
   const cuisines = Object.keys(CUISINE_PHOTO).filter((c) => !data || data.restaurants.some((r) => r.cuisine === c && r.safe_dishes));
-  const art = data ? [...data.top, ...data.fast].slice(0, 4) : [];
+  const live = orders.find((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
 
   return (
     <div className="scroll">
       <div className="wide">
         <section className="ask">
-          <div className="art" aria-hidden style={{ left: "auto", right: 28, width: 340 }}>{art.map((d) => <img key={d.dish_id} src={photo(d.name)} alt="" />)}</div>
+          <img className="who" src="/genie/cheeky.webp" alt="" width={480} height={600} />
           <h1>{copy.head.join(" ")}</h1>
           <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) onAsk(text); }}>
             <label className="sr" htmlFor="hero">Ask Genie</label>
             <input id="hero" autoComplete="off" maxLength={1000} placeholder={copy.ask} value={text} onChange={(e) => setText(e.target.value)} />
-            <button className="go" aria-label="Ask Genie"><Icon name="spark" /></button>
+            <button className="go" aria-label="Ask Genie"><Icon name="up" /></button>
           </form>
-          <div className="ideas">{copy.ideas.map((i) => <button key={i} className="idea" onClick={() => onAsk(i)}>{i}</button>)}</div>
         </section>
+        <div className="wishes">
+          {copy.ideas.map((idea, i) => (
+            <button key={idea} className="wish" onClick={() => onAsk(idea)}>
+              <img src={photo(WISH_PHOTOS[i % WISH_PHOTOS.length])} alt="" /><Icon name="go" size={18} /><span>{idea}</span>
+            </button>
+          ))}
+        </div>
+        {live && (
+          <a className="live" href="#/orders">
+            <i aria-hidden />
+            <span style={{ flex: 1, minWidth: 0 }}><b>Genie is tracking your order</b><span className="mut small cut" style={{ display: "block" }}>{live.restaurant_name} · about {live.eta_remaining_min} min</span></span>
+            <Icon name="right" size={18} />
+          </a>
+        )}
 
         <button className="rules" onClick={onRules}>
           <Icon name="shield" size={24} />

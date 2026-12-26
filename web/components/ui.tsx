@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   shield: "M12 3l7 3v5.5c0 4.5-3 7.7-7 9.5-4-1.8-7-5-7-9.5V6zM9 12l2.2 2.2L15.2 10",
   again: "M4 12a8 8 0 108-8 8 8 0 00-6 2.7L4 9M4 4v5h5",
   right: "M9 5l7 7-7 7",
+  go: "M7 17L17 7M9 7h8v8",
   orders: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
   bag: "M6 8h12l1 12H5zM9 8V6.5a3 3 0 016 0V8",
 };

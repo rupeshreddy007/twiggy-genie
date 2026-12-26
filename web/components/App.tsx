@@ -56,7 +56,7 @@ function Steps({ steps, busy }: { steps: ToolLine[]; busy: boolean }) {
       {steps.map((s, i) => (
         <div key={i} className="step rise">
           {s.line === undefined ? (busy ? <span className="pulse" /> : <Icon name="cross" size={16} />)
-            : <span style={{ color: s.ok ? "var(--good)" : "var(--warm)" }}><Icon name={s.ok ? "check" : "cross"} size={16} /></span>}
+            : <span className={`tick${s.ok ? "" : " no"}`}><Icon name={s.ok ? "check" : "cross"} size={12} /></span>}
           <span>{s.line ?? "Working on it"}{open && s.line && <code>{s.tool} {JSON.stringify(s.args)} · {s.ms} ms</code>}</span>
         </div>
       ))}
@@ -283,7 +283,7 @@ export default function App() {
   const openMenu = (id: string) => setView("menu", id);
 
   return (
-    <div className="shell">
+    <div className={`shell${open ? " out" : ""}`}>
       <header className="top">
         <div>
           <button className="logo" onClick={() => setView("home")}>twiggy<span className="sr"> home</span></button>

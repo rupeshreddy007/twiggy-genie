@@ -10,7 +10,10 @@ from .db import engine
 from .errors import Refusal
 from .group import router as group_router
 from .mcp_server import MCPAuth, mcp, mcp_app
+from .oauth import router as oauth_router
 from .routes import router
+from .support import router as support_router
+from .whatsapp import router as whatsapp_router
 
 
 @asynccontextmanager
@@ -25,6 +28,9 @@ app.include_router(router)
 app.include_router(accounts_router)
 app.include_router(chat_router)
 app.include_router(group_router)
+app.include_router(support_router)
+app.include_router(oauth_router)
+app.include_router(whatsapp_router)
 
 STATUS = {"NOT_FOUND": 404, "INVALID_INPUT": 400, "QUANTITY_INVALID": 400}
 

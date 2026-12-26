@@ -18,6 +18,7 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://twiggy@127.0.0.1:55432/twiggy_test"
 )
 os.environ["EVAL_TOKENS_PER_MINUTE"] = "100000"
+os.environ["GEMINI_API_KEY"] = ""  # no test may reach the real model
 MAIL = tempfile.mkdtemp(prefix="twiggy-mail-")
 with socket.socket() as _s:
     _s.bind(("127.0.0.1", 0))
@@ -25,7 +26,12 @@ with socket.socket() as _s:
 with socket.socket() as _s:
     _s.bind(("127.0.0.1", 0))
     PAY_PORT = _s.getsockname()[1]
+with socket.socket() as _s:
+    _s.bind(("127.0.0.1", 0))
+    WA_PORT = _s.getsockname()[1]
 os.environ |= {
+    "WHATSAPP_TOKEN": "wa-token", "WHATSAPP_PHONE_ID": "1555000", "WHATSAPP_APP_SECRET": "wa-secret",
+    "WHATSAPP_VERIFY_TOKEN": "wa-verify", "WHATSAPP_URL": f"http://127.0.0.1:{WA_PORT}",
     "RAZORPAY_KEY_ID": "rzp_test_key", "RAZORPAY_KEY_SECRET": "pay-secret",
     "RAZORPAY_URL": f"http://127.0.0.1:{PAY_PORT}",
     "BREVO_API_KEY": "", "GEOCODER_URL": "", "DEV_MAIL_DIR": MAIL, "PROXY_SECRET": "test-proxy", "GOOGLE_CLIENT_ID": "test-client",

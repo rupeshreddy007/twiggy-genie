@@ -22,8 +22,13 @@ MAIL = tempfile.mkdtemp(prefix="twiggy-mail-")
 with socket.socket() as _s:
     _s.bind(("127.0.0.1", 0))
     GOOGLE_PORT = _s.getsockname()[1]
+with socket.socket() as _s:
+    _s.bind(("127.0.0.1", 0))
+    PAY_PORT = _s.getsockname()[1]
 os.environ |= {
-    "BREVO_API_KEY": "", "DEV_MAIL_DIR": MAIL, "PROXY_SECRET": "test-proxy", "GOOGLE_CLIENT_ID": "test-client",
+    "RAZORPAY_KEY_ID": "rzp_test_key", "RAZORPAY_KEY_SECRET": "pay-secret",
+    "RAZORPAY_URL": f"http://127.0.0.1:{PAY_PORT}",
+    "BREVO_API_KEY": "", "GEOCODER_URL": "", "DEV_MAIL_DIR": MAIL, "PROXY_SECRET": "test-proxy", "GOOGLE_CLIENT_ID": "test-client",
     "GOOGLE_CLIENT_SECRET": "test-secret",
     "GOOGLE_TOKEN_URL": f"http://127.0.0.1:{GOOGLE_PORT}/token",
 }

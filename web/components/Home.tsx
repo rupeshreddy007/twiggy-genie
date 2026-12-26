@@ -171,7 +171,7 @@ export function HomePage({ rules, copy, cart, onAdd, onAsk, onOpen, onCuisine, o
   );
 }
 
-export function MenuPage({ id, cart, onAdd, onBack, onAsk }: Shared & { id: string; onBack: () => void; onAsk: (text: string) => void }) {
+export function MenuPage({ id, cart, onAdd, onBack, onAsk, friends, onGroup }: Shared & { id: string; onBack: () => void; onAsk: (text: string) => void; friends: number | null; onGroup: () => void }) {
   const [menu, setMenu] = useState<{ restaurant: Restaurant; dishes: Dish[] } | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
@@ -201,6 +201,15 @@ export function MenuPage({ id, cart, onAdd, onBack, onAsk }: Shared & { id: stri
           <div style={{ textAlign: "right", flexShrink: 0 }}><Rating value={r.rating} big /><div className="small" style={{ fontWeight: 600, whiteSpace: "nowrap" }}>from {r.eta_min} min</div></div>
         </div>
         {!r.is_open && <p className="warn">This restaurant is closed right now, so you can look but not order.</p>}
+        {r.is_open && (
+          <button className="rules" onClick={onGroup}>
+            <Icon name="user" />
+            <span style={{ flex: 1 }}>{friends === null
+              ? <><b>Order with friends</b> <span className="mut">Share a link. Everyone adds their own dishes.</span></>
+              : <><b>Group order is on</b> <span className="mut">{friends === 0 ? "Nobody has joined yet." : `${friends} ${friends === 1 ? "friend" : "friends"} joined.`} See the link and shares.</span></>}</span>
+            <Icon name="right" size={18} />
+          </button>
+        )}
         <div className="wrap">
           <label className="sr" htmlFor="inmenu">Search this menu</label>
           <input id="inmenu" className="field" style={{ flex: "1 1 200px", minHeight: 44 }} type="search" placeholder={`Search in ${r.name}`} value={q} onChange={(e) => setQ(e.target.value)} />

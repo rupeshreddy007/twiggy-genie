@@ -39,12 +39,25 @@ export type ShelfDish = Dish & { restaurant_name: string };
 export type HomeData = { safe_dishes: number; fast: ShelfDish[]; top: ShelfDish[]; cheap: ShelfDish[]; restaurants: Storefront[] };
 export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean } | null;
-  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number }[];
+  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; added_by?: string | null }[];
   total: number;
   eta_min: number | null;
   extra_allergens: string[];
   issues: { dish_id: string | null; code: string; message: string }[];
 };
+/** A group order: friends add to the host's cart from a shared link. */
+export type GroupState = {
+  restaurant_id: string;
+  restaurant_name: string;
+  restaurant_open: boolean;
+  expires_at: string;
+  status: "open" | "placed" | "ended" | "expired";
+  people: { name: string; host: boolean; you: boolean; items: { dish_id: string; name: string; quantity: number; line_total: number }[]; share: number }[];
+  total: number;
+};
+export type MemberView = GroupState & { me: { name: string; diet: string; allergens: string[] }; dishes: Dish[] };
+/** How many of a dish you added yourself (friends' lines in a group order don't count). */
+export const mine = (cart: Cart | null, dish_id: string) => cart?.items.find((i) => i.dish_id === dish_id && !i.added_by)?.quantity ?? 0;
 export type Preview = {
   confirmation_id?: string;
   cart: Cart;
@@ -64,6 +77,8 @@ export type Order = {
   delivery_address: string;
   placed_at: string;
   can_cancel: boolean;
+  payment_method?: "cod" | "online";
+  payment_status?: "due" | "paid" | "refunded" | "refund_pending" | "not_charged";
   timeline: { status: string; at: string }[];
 };
 export type Persona = { orders: number; bond: "new" | "friend" | "old_friend"; habits: string[]; notes: { id: string; text: string }[]; favourite: string | null; greeting: string };
@@ -115,9 +130,10 @@ export async function api<T>(path: string, method = "GET", body?: object): Promi
   return r.status === 204 ? (undefined as T) : r.json();
 }
 
+export type Via = "text" | "voice" | "button";
 /** Sends one chat message and hands over each server event as it arrives. */
 export async function chat(
-  body: { message: string; session_id?: string; via: "text" | "voice" | "button"; screen?: string },
+  body: { message: string; session_id?: string; via: Via; screen?: string },
   on: (e: ChatEvent) => void,
 ) {
   const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify(body) });
@@ -134,6 +150,19 @@ export async function chat(
       const data = block.split("\n").find((l) => l.startsWith("data: "));
       if (data) on(JSON.parse(data.slice(6)));
     }
+  }
+}
+
+export type PayOptions = { cod: boolean; online: boolean; key_id: string | null };
+/** One line on how an order is being paid, for the order card. */
+export function payLine(o: Order): string {
+  const online = o.payment_method === "online";
+  switch (o.payment_status) {
+    case "paid": return online ? `Paid ${rs(o.total)} online` : `Paid ${rs(o.total)} on delivery`;
+    case "refunded": return `${rs(o.total)} refunded to your payment method`;
+    case "refund_pending": return `Refund of ${rs(o.total)} is on its way`;
+    case "not_charged": return "Nothing was charged";
+    default: return `Pay ${rs(o.total)} to the rider, by cash or UPI`;
   }
 }
 

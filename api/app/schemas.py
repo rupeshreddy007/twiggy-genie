@@ -76,6 +76,9 @@ class CartLine(BaseModel):
     unit_price: int
     line_total: int
     spice_level: int
+    added_by: str | None = Field(
+        None, description="In a group order: the friend who added this line. Null for your own."
+    )
 
 
 class CartIssue(BaseModel):
@@ -150,4 +153,8 @@ class OrderResult(Envelope):
     placed_at: datetime | None = None
     cancelled_at: datetime | None = None
     can_cancel: bool | None = None
+    payment_method: str | None = Field(None, description="cod (pay the rider) or online")
+    payment_status: str | None = Field(
+        None, description="due, paid, refunded, refund_pending or not_charged"
+    )
     timeline: list[StatusAt] = []

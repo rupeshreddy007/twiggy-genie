@@ -6,7 +6,39 @@ import { photo } from "@/lib/dishes";
 import { Knows } from "./Genie";
 import { Icon, Orb } from "./ui";
 
-type Rules = Pick<Profile, "diet" | "allergens" | "city" | "address" | "budget">;
+type Rules = Pick<Profile, "diet" | "allergens" | "city" | "address" | "budget"> & { lat?: number; lng?: number };
+
+/** Finds the person with the browser's location and fills in their city and street. */
+function LocateButton({ onFound }: { onFound: (r: Partial<Rules>) => void }) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [note, setNote] = useState("");
+  function locate() {
+    if (!navigator.geolocation) return setNote("This browser can't share a location. Choose your city below.");
+    setState("busy");
+    setNote("");
+    navigator.geolocation.getCurrentPosition(async (at) => {
+      const { latitude: lat, longitude: lng } = at.coords;
+      try {
+        const r = await api<{ serviceable: boolean; city: string | null; area: string | null; message?: string }>("location", "POST", { lat, lng });
+        if (!r.serviceable || !r.city) { setState("idle"); return setNote(r.message ?? "We don't deliver there yet."); }
+        onFound({ city: r.city, lat, lng, ...(r.area ? { address: r.area } : {}) });
+        setState("done");
+        setNote(r.area ? `Found you near ${r.area}, ${r.city}. Add your flat or house number below.` : `Found you in ${r.city}. Type your address below.`);
+      } catch (e) { setState("idle"); setNote((e as Error).message); }
+    }, (no) => {
+      setState("idle");
+      setNote(no.code === no.PERMISSION_DENIED ? "Location is blocked for this site. Allow it in your browser, or choose your city below." : "Couldn't find your location. Choose your city below.");
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  }
+  return (
+    <div>
+      <button type="button" className="pill" style={{ width: "100%" }} disabled={state === "busy"} onClick={locate}>
+        <Icon name="pin" size={18} />{state === "busy" ? "Finding you…" : state === "done" ? "Location set. Update it" : "Use my current location"}
+      </button>
+      <p className="mut small" role="status" style={{ marginTop: 6, minHeight: 18 }}>{note || "Distances and delivery times are worked out from here."}</p>
+    </div>
+  );
+}
 
 function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => void }) {
   const set = (part: Partial<Rules>) => onChange({ ...value, ...part });
@@ -41,8 +73,12 @@ function RulesForm({ value, onChange }: { value: Rules; onChange: (r: Rules) => 
         </div>
       </div>
       <div>
+        <span className="label">Where to deliver</span>
+        <LocateButton onFound={set} />
+      </div>
+      <div>
         <label className="label" htmlFor="city">City</label>
-        <select id="city" className="field" value={value.city} onChange={(e) => set({ city: e.target.value })}>
+        <select id="city" className="field" value={value.city} onChange={(e) => set({ city: e.target.value, lat: undefined, lng: undefined })}>
           {CITIES.map((c) => <option key={c}>{c}</option>)}
         </select>
       </div>
@@ -285,8 +321,8 @@ export function ProfilePage({ profile, onSaved, onLogout, onLanguage, onTheme }:
         <RulesForm value={rules} onChange={setRules} />
         {message && <p className="err" role="alert">{message}</p>}
         <button className="primary" onClick={() => attempt(async () => {
-          const { diet, allergens, city, address, budget } = rules;
-          onSaved(await api<Profile>("profile", "PATCH", { diet, allergens, city, address, budget }));
+          const { diet, allergens, city, address, budget, lat, lng } = rules;
+          onSaved(await api<Profile>("profile", "PATCH", { diet, allergens, city, address, budget, ...(lat !== undefined && lng !== undefined ? { lat, lng } : {}) }));
         })}>Save my rules</button>
         <hr className="rule" />
         <div className="between"><span>Genie speaks</span><button className="pill" onClick={onLanguage}>{profile.language === "en" ? "English" : "Hinglish"}</button></div>

@@ -173,6 +173,17 @@ async def test_search_only_returns_safe_open_dishes_within_limits(user):
                 assert not {"dairy", "peanut"} & set(raw["allergens"]) and d["eta_min"] <= 30
 
 
+async def test_a_light_search_never_returns_rich_dishes_or_sweets(user):
+    rich = ("dosa", "biryani", "butter", "makhani", "bhature", "jamun", "brownie", "rasmalai")
+    async with user() as u:
+        found = await u("search_restaurants", style="light", limit=10)
+        names = [d["name"].lower() for r in found["restaurants"] for d in r["matching_dishes"]]
+        assert names and found["excluded"]["style"] > 0
+        assert not [n for n in names if any(word in n for word in rich)]
+        sweets = await u("search_restaurants", style="sweet", cuisine="Desserts", limit=10)
+        assert sweets["restaurants"]
+
+
 async def test_unsatisfiable_search_is_empty_and_says_why(user):
     async with user(allergens=["soy"]) as u:
         found = await u("search_restaurants", cuisine="Chinese")

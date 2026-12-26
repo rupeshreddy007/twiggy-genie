@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_token_url: str = "https://oauth2.googleapis.com/token"
+    # Online payment. With no keys, orders are pay-on-delivery only.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_url: str = "https://api.razorpay.com/v1"
+    # Turns "use my location" into a street name. Empty turns that off; the pin still works.
+    geocoder_url: str = "https://nominatim.openstreetmap.org/reverse"
     proxy_secret: str = ""  # shared with the web app, so it can vouch for a visitor's address
 
     # Genie

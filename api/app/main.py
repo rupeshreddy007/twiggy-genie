@@ -8,6 +8,7 @@ from .accounts import router as accounts_router
 from .chat import router as chat_router
 from .db import engine
 from .errors import Refusal
+from .group import router as group_router
 from .mcp_server import MCPAuth, mcp, mcp_app
 from .routes import router
 
@@ -23,6 +24,7 @@ app = FastAPI(title="Twiggy API", version="1.0.0", lifespan=lifespan, redirect_s
 app.include_router(router)
 app.include_router(accounts_router)
 app.include_router(chat_router)
+app.include_router(group_router)
 
 STATUS = {"NOT_FOUND": 404, "INVALID_INPUT": 400, "QUANTITY_INVALID": 400}
 

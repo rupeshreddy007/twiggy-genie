@@ -188,6 +188,26 @@ class Order(Base):
     delivered_at: Mapped[datetime]
     cancelled_at: Mapped[datetime | None]
     cancel_reason: Mapped[str | None]
+    payment_method: Mapped[str] = mapped_column(server_default="cod")  # cod or online
+    payment_ref: Mapped[str | None]  # the provider's payment id, for online orders
+    refund_ref: Mapped[str | None]
+
+
+class Payment(Base):
+    """One attempt to pay online for a confirmed cart. The id is the provider's order id."""
+
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint("status in ('created','paid','refunded','refund_failed')",
+                        name="payments_status"),
+    )
+    id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("confirmations.id", ondelete="CASCADE"))
+    amount: Mapped[int]  # rupees
+    status: Mapped[str] = mapped_column(server_default="created")
+    payment_ref: Mapped[str | None]
+    created_at: Mapped[datetime] = _created()
 
 
 class OrderItem(Base):
@@ -235,4 +255,51 @@ class ChatSession(Base):
     state: Mapped[str] = mapped_column(server_default="idle", default="idle")
     pending_confirmation_id: Mapped[str | None]
     messages: Mapped[list] = mapped_column(default=list)
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupSession(Base):
+    """A cart the host has opened to friends through a shared link."""
+
+    __tablename__ = "group_sessions"
+    id: Mapped[uuid.UUID] = _uuid()
+    cart_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("carts.id", ondelete="CASCADE"), index=True
+    )
+    host_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    revoked_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupMember(Base):
+    """A friend in a group order. No account: just a name and their own food rules."""
+
+    __tablename__ = "group_members"
+    __table_args__ = (
+        CheckConstraint("diet in ('veg','jain','eggetarian','nonveg')", name="group_members_diet"),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("group_sessions.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str]
+    diet: Mapped[str]
+    allergens: Mapped[list[str]]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupLine(Base):
+    """What one friend added. Kept apart from the host's own lines in cart_items."""
+
+    __tablename__ = "group_lines"
+    __table_args__ = (CheckConstraint("quantity between 1 and 20", name="group_lines_quantity"),)
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("group_members.id", ondelete="CASCADE"), primary_key=True
+    )
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"), primary_key=True)
+    quantity: Mapped[int]
     created_at: Mapped[datetime] = _created()

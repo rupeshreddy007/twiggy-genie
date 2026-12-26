@@ -122,6 +122,12 @@ async def search_restaurants(
     max_eta_min: Annotated[int | None, Field(description="Most minutes until delivery")] = None,
     min_spice: Annotated[int | None, Field(description="0 to 5. Use 3 or more for spicy")] = None,
     max_spice: Annotated[int | None, Field(description="0 to 5. Use 2 or less for mild")] = None,
+    style: Annotated[
+        Literal["light", "healthy", "breakfast", "sweet", "meal"] | None,
+        Field(description="Keeps only dishes of this kind. Use it whenever the user asks for a "
+              "light, healthy, breakfast or sweet dish, or for a meal such as lunch or dinner "
+              "(no sweets); don't judge that yourself"),
+    ] = None,
     exclude_allergens: ExtraAllergens = None,
     include_closed: bool = False,
     limit: Annotated[int, Field(description="1 to 10")] = 5,
@@ -135,7 +141,7 @@ async def search_restaurants(
         result = await catalogue.search(
             db, user, query=query, cuisine=cuisine, veg_only=veg_only, max_price=max_price,
             min_rating=min_rating, max_eta_min=max_eta_min, min_spice=min_spice,
-            max_spice=max_spice, exclude_allergens=exclude_allergens,
+            max_spice=max_spice, style=style, exclude_allergens=exclude_allergens,
             include_closed=include_closed, limit=limit,
         )
         await ordering.remember_allergens(db, user, exclude_allergens)

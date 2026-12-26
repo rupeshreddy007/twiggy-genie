@@ -3,13 +3,14 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import catalogue, home, ordering, persona, rules
+from . import catalogue, home, ordering, pay, persona, rules
 from .auth import (
     RateLimit,
     current,
@@ -18,7 +19,8 @@ from .auth import (
 )
 from .config import settings
 from .db import Session, get_session
-from .models import AccessToken, City, Memory, User
+from .errors import Refusal
+from .models import AccessToken, City, Memory, Payment, User
 from .schemas import CartResult, MenuResult, OrderResult, PreviewResult, SearchResult
 
 router = APIRouter(prefix="/api")
@@ -62,6 +64,7 @@ class EvalProfile(BaseModel):
     allergens: list[str] = Field(default_factory=list, max_length=30)
     city: str
     budget: int | None = Field(None, ge=0)
+    language: str = Field("en", pattern="^(en|hinglish)$")
 
 
 class ProfileOut(BaseModel):
@@ -134,7 +137,7 @@ def _new_user(**fields) -> User:
 @router.post("/eval/token", dependencies=[Depends(eval_limit)])
 async def eval_token(body: EvalProfile, db: DB):
     """Contract endpoint: a fresh user with this profile, and a bearer token for /mcp."""
-    user = _new_user(is_eval=True)
+    user = _new_user(is_eval=True, language=body.language)
     await _apply(db, user, ProfileIn(diet=body.diet, allergens=body.allergens, city=body.city))
     user.default_budget = body.budget or None
     db.add(user)
@@ -249,8 +252,24 @@ class PreviewIn(BaseModel):
     max_total: int | None = None
 
 
+class Paid(BaseModel):
+    order_id: str = Field(max_length=60)
+    payment_id: str = Field(max_length=60)
+    signature: str = Field(max_length=200)
+
+
 class PlaceIn(BaseModel):
     confirmation_id: str
+    payment: Paid | None = None
+
+
+class PayIn(BaseModel):
+    confirmation_id: str
+
+
+class Spot(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
 
 
 @router.get("/cart")
@@ -275,9 +294,90 @@ async def preview(body: PreviewIn, user: Me, db: DB) -> PreviewResult:
     return await ordering.preview_order(db, user, body.max_total)
 
 
+@router.get("/pay")
+async def pay_options():
+    """How an order can be paid. Paying the rider always works; online needs the provider's keys."""
+    on = pay.enabled()
+    return {"cod": True, "online": on, "key_id": settings.razorpay_key_id if on else None}
+
+
+@router.post("/payments", status_code=201)
+async def start_payment(body: PayIn, user: Me, db: DB):
+    """Opens an online payment for a previewed order. The confirmation id is checked here and
+    again when the order is placed; a large order must get its second yes before any money moves."""
+    amount = await ordering.payable(db, user, body.confirmation_id)
+    order_id = await pay.start(amount, body.confirmation_id[:40])
+    db.add(Payment(id=order_id, user_id=user.id, confirmation_id=body.confirmation_id.strip(),
+                   amount=amount))
+    await db.commit()
+    return {"order_id": order_id, "amount": amount * 100, "currency": "INR",
+            "key_id": settings.razorpay_key_id}
+
+
 @router.post("/orders", status_code=201)
 async def place(body: PlaceIn, user: Me, db: DB) -> OrderResult:
-    return await ordering.place_order(db, user, body.confirmation_id)
+    if body.payment is None:
+        return await ordering.place_order(db, user, body.confirmation_id)
+    paid = body.payment
+    attempt = await db.scalar(
+        select(Payment)
+        .where(Payment.id == paid.order_id, Payment.user_id == user.id,
+               Payment.confirmation_id == body.confirmation_id.strip())
+        .with_for_update()
+    )
+    if attempt is None or not pay.signed(paid.order_id, paid.payment_id, paid.signature):
+        raise Refusal("PAYMENT_INVALID", "That payment couldn't be verified. You were not charged "
+                      "by us; if money left your account, it returns automatically.")
+    if attempt.status != "created":
+        raise Refusal("PAYMENT_USED", "That payment was already used for an order.")
+    amount = attempt.amount
+    attempt.status, attempt.payment_ref = "paid", paid.payment_id
+    await db.commit()
+    try:
+        return await ordering.place_order(db, user, body.confirmation_id, paid_ref=paid.payment_id)
+    except Refusal as no:
+        # Paid, but the order can't go through (the cart changed, the id ran out): money back.
+        await db.rollback()
+        refund = await pay.refund(paid.payment_id, amount)
+        await db.execute(update(Payment).where(Payment.id == paid.order_id)
+                         .values(status="refunded" if refund else "refund_failed"))
+        await db.commit()
+        raise Refusal(
+            "PAYMENT_REFUNDED" if refund else "REFUND_PENDING",
+            f"{no.message} Your payment of ₹{amount:,} "
+            + ("has been refunded." if refund else "will be refunded; contact support if it isn't."),
+            original=no.code,
+        ) from None
+
+
+location_limit = Depends(RateLimit(30))
+
+
+@router.post("/location", dependencies=[location_limit])
+async def locate(body: Spot, db: DB):
+    """Where a pin falls: the city we deliver in, if any, and a street name to start the address."""
+    cities = (await db.scalars(select(City))).all()
+    near = min(cities, key=lambda c: rules.distance_km(body.lat, body.lng, c.lat, c.lng))
+    km = rules.distance_km(body.lat, body.lng, near.lat, near.lng)
+    if km > 60:
+        return {"serviceable": False, "city": None, "area": None,
+                "message": f"We don't deliver there yet. The nearest city we serve is {near.name}."}
+    return {"serviceable": True, "city": near.name, "area": await _area(body.lat, body.lng)}
+
+
+async def _area(lat: float, lng: float) -> str | None:
+    if not settings.geocoder_url:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=6, headers={"User-Agent": "twiggy-genie/1.0"}) as http:
+            reply = await http.get(settings.geocoder_url, params={
+                "format": "jsonv2", "lat": round(lat, 5), "lon": round(lng, 5), "zoom": 17,
+            })
+            a = reply.raise_for_status().json().get("address", {})
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return None
+    parts = [a.get("road"), a.get("neighbourhood") or a.get("suburb")]
+    return ", ".join(dict.fromkeys(p for p in parts if p))[:120] or None
 
 
 @router.get("/orders")

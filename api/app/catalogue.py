@@ -66,6 +66,26 @@ def _matches(needles: list[str], haystack: set[str]) -> bool:
     )
 
 
+# The dataset has no calories or portions, so what counts as light, sweet and so on is decided
+# here, dish by dish, and not left to the model's taste.
+STYLES = {
+    "light": {"idli sambar", "rava upma", "lemon rice", "millet khichdi", "quinoa salad",
+              "paneer tikka salad", "sprouts chaat", "grilled chicken bowl", "bhel puri"},
+    "healthy": {"idli sambar", "millet khichdi", "quinoa salad", "paneer tikka salad",
+                "sprouts chaat", "grilled chicken bowl"},
+    "breakfast": {"idli sambar", "medu vada", "masala dosa", "mysore masala dosa", "rava upma",
+                  "aloo paratha"},
+    "sweet": {"chocolate brownie", "fruit custard", "gulab jamun", "peanut chikki", "rasmalai"},
+}
+
+
+def has_style(style: str, name: str) -> bool:
+    """A "meal" is anything that isn't a sweet."""
+    if style == "meal":
+        return not has_style("sweet", name)
+    return re.sub(r"\s*\(.*\)$", "", name).strip().lower() in STYLES[style]
+
+
 async def search(
     db: AsyncSession,
     user: User,
@@ -78,10 +98,12 @@ async def search(
     max_eta_min: int | None = None,
     min_spice: int | None = None,
     max_spice: int | None = None,
+    style: str | None = None,
     exclude_allergens: list[str] | None = None,
     include_closed: bool = False,
     limit: int = 5,
 ) -> SearchResult:
+    style = style if style in STYLES or style == "meal" else None
     avoid = await avoided_allergens(db, user)
     avoid = list(dict.fromkeys([*avoid, *rules.normalise_allergens(exclude_allergens or [])]))
     limit = max(1, min(limit, 10))
@@ -121,6 +143,8 @@ async def search(
             max_spice is not None and dish.spice_level > max_spice
         ):
             reason = "spice"
+        elif style and not has_style(style, dish.name):
+            reason = "style"
         if reason:
             excluded[reason] += 1
             continue

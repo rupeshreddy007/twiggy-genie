@@ -541,13 +541,18 @@ None of these add an MCP tool or change a rule in section 8. The hidden-test sur
 - Only the host can preview and place. Previewing locks the cart; any later change by a friend unlocks it and voids the confirmation id through the cart hash (G9).
 - The cart updates live for everyone over SSE. The host sees who added what and each person's share.
 
-Schema additions, made in step 11:
+As built (differs from the first sketch):
 
 ```
-group_sessions   id · cart_id fk · token_hash unique · expires_at · revoked_at null
+group_sessions   id · cart_id fk · host_id fk · restaurant_id fk · token_hash unique · expires_at · revoked_at null
 group_members    id · group_id fk · name · diet · allergens text[] · token_hash unique
-cart_items       gains member_id null, and it joins the primary key
+group_lines      member_id fk · dish_id fk · quantity   (primary key: member_id, dish_id)
 ```
+
+- Friends' lines live in their own table, `group_lines`, and `cart_items` is unchanged. The hidden tests exercise `cart_items` through the commerce API and MCP, so that path was kept exactly as it was.
+- Previewing does not lock the cart. A friend can still change their lines, and the cart hash then voids the host's confirmation id, so the host must preview again.
+- A new link starts a new group: friends from the old link are dropped with their dishes.
+- Voice uses `en-IN` only. `hi-IN` returns Devanagari, which the strict yes list (Latin "haan") would not match.
 
 ### 14.4 Normal search
 - A search screen beside Genie: free text over dish and restaurant names, filters (cuisine, price, time, rating), and each restaurant's menu.

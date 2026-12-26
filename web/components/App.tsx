@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { allergenName, api, ApiError, type Cart, chat, DIETS, type Order, type Persona, type Preview, type Profile, type Restaurant, rs, type Shown, type ToolLine } from "@/lib/api";
+import { allergenName, api, ApiError, type Cart, chat, DIETS, type GroupState, type Order, type PayOptions, type Persona, type Preview, type Profile, type Restaurant, rs, type Shown, type ToolLine, type Via } from "@/lib/api";
 import { ProfilePage, SignIn } from "./Auth";
 import { CartPanel, Checkout, DishList, OrdersPage, PreviewCard, SearchPage, Tracker } from "./Food";
 import { Companion, type Guide } from "./Genie";
+import { HostGroup, saveLink } from "./Group";
 import { HomePage, MenuPage } from "./Home";
 import { Icon, Orb, Sheet } from "./ui";
 
@@ -34,6 +35,13 @@ function place(): [View, string] {
   const [view, ...rest] = location.hash.replace(/^#\//, "").split("/");
   return VIEWS.includes(view as View) ? [view as View, decodeURIComponent(rest.join("/"))] : ["home", ""];
 }
+
+/** The part of the browser's speech recognition that we use. */
+type Hearing = {
+  lang: string; interimResults: boolean; start: () => void; stop: () => void;
+  onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror: (e: { error: string }) => void; onend: () => void;
+};
 
 const COPY = {
   en: {
@@ -80,9 +88,16 @@ export default function App() {
   const [text, setText] = useState("");
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [checkout, setCheckout] = useState(false);
+  const [checkout, setCheckout] = useState<false | "cod" | "online">(false);
+  const [canPayOnline, setCanPayOnline] = useState(false);
   const [swap, setSwap] = useState<(() => Promise<void>) | null>(null);
   const [toast, setToast] = useState("");
+  const [group, setGroup] = useState<GroupState | null>(null);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [canHear, setCanHear] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const hearing = useRef<{ stop: () => void } | null>(null);
   const [open, setOpen] = useState(false);
   const [mood, setMood] = useState("happy");
   const [unread, setUnread] = useState(false);
@@ -96,6 +111,31 @@ export default function App() {
   const counter = useRef(0);
 
   const refreshCart = useCallback(() => api<{ cart: Cart }>("cart").then((r) => setCart(r.cart)).catch(() => {}), []);
+
+  const refreshGroup = useCallback(() => api<{ group: GroupState | null }>("group").then((r) => setGroup(r.group?.status === "open" ? r.group : null)).catch(() => {}), []);
+  // While friends are adding to the cart, the server sends each change as it happens.
+  const live = group !== null;
+  useEffect(() => {
+    if (!live) return;
+    const source = new EventSource("/api/group/events");
+    source.addEventListener("group", (e) => {
+      const g = JSON.parse((e as MessageEvent).data) as GroupState | null;
+      if (!g || g.status !== "open") { source.close(); setGroup(null); setGroupOpen(false); saveLink(""); }
+      else setGroup(g);
+      refreshCart();
+    });
+    source.onerror = () => { if (source.readyState === EventSource.CLOSED) refreshGroup(); };
+    return () => source.close();
+  }, [live, refreshCart, refreshGroup]);
+  async function startGroup(restaurant_id: string) {
+    try {
+      const r = await api<{ token: string; group: GroupState }>("group", "POST", { restaurant_id });
+      saveLink(r.token);
+      setGroup(r.group);
+      setGroupOpen(true);
+      refreshCart();
+    } catch (e) { setToast((e as Error).message); }
+  }
 
   // Genie picks up the last conversation, so a refresh doesn't wipe what he suggested.
   const recall = useCallback(() => {
@@ -121,13 +161,13 @@ export default function App() {
 
   useEffect(() => {
     api<Profile>("profile").then(
-      (p) => { setProfile(p); refreshCart(); recall(); },
+      (p) => { setProfile(p); refreshCart(); recall(); refreshGroup(); api<PayOptions>("pay").then((o) => setCanPayOnline(o.online)).catch(() => {}); },
       (e: ApiError) => (e.status === 401 ? setProfile(null) : setOffline(e.message)),
     );
   }, [refreshCart]);
   useEffect(() => {
     // Moving to another page ends the pointing, unless Genie is the one who moved us.
-    const read = () => { setPlace(place()); setCartOpen(false); if (led.current) led.current = false; else setGuide(null); };
+    const read = () => { setPlace(place()); setCartOpen(false); if (led.current) led.current = false; else { setGuide(null); if (innerWidth < 900) setOpen(false); } };
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
@@ -141,8 +181,49 @@ export default function App() {
 
   const patchLast = (change: (t: Turn) => Turn) => setTurns((all) => [...all.slice(0, -1), change(all[all.length - 1])]);
 
-  async function send(message: string, via: "text" | "button" = "text") {
-    if (busy || (!message.trim() && via === "text")) return;
+  // Voice: the browser turns speech into text; we only ever receive the text.
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    setCanHear(Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition));
+    try { setQuiet(localStorage.getItem("twiggy.quiet") === "1"); } catch { /* private mode */ }
+    return () => { hearing.current?.stop(); window.speechSynthesis?.cancel(); };
+  }, []);
+  function listen() {
+    if (listening) return hearing.current?.stop();
+    window.speechSynthesis?.cancel();
+    const w = window as unknown as Record<string, new () => Hearing>;
+    const rec = new (w.SpeechRecognition ?? w.webkitSpeechRecognition)();
+    rec.lang = "en-IN";
+    rec.interimResults = true;
+    let heard = "";
+    rec.onresult = (e) => {
+      heard = Array.from(e.results, (r) => r[0].transcript).join("").trim();
+      setText(heard);
+    };
+    rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") setToast("Allow the microphone in your browser to talk to Genie."); };
+    rec.onend = () => { setListening(false); hearing.current = null; if (heard) send(heard.slice(0, 1000), "voice"); };
+    hearing.current = rec;
+    setListening(true);
+    try { rec.start(); } catch { setListening(false); }
+  }
+  function speak(words: string) {
+    if (!words || !window.speechSynthesis) return;
+    const say = new SpeechSynthesisUtterance(words.replace(/₹\s?/g, "rupees ").replace(/[*_#`]/g, ""));
+    say.lang = "en-IN";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(say);
+  }
+  function hush() {
+    const next = !quiet;
+    setQuiet(next);
+    if (next) window.speechSynthesis?.cancel();
+    try { localStorage.setItem("twiggy.quiet", next ? "1" : "0"); } catch { /* private mode */ }
+  }
+
+  async function send(message: string, via: Via = "text") {
+    if (busy || (!message.trim() && via !== "button")) return;
+    window.speechSynthesis?.cancel();
+    let reply = "";
     setOpen(true);
     setGuide(null);
     setMood("happy");
@@ -154,7 +235,7 @@ export default function App() {
       await chat({ message, session_id: session.current, via, screen }, (e) => {
         switch (e.type) {
           case "session": session.current = e.session_id; break;
-          case "text": patchLast((t) => ({ ...t, text: t.text + e.text })); break;
+          case "text": reply += e.text; patchLast((t) => ({ ...t, text: t.text + e.text })); break;
           case "tool_start": patchLast((t) => ({ ...t, steps: [...t.steps, { tool: e.tool }] })); break;
           case "tool_result":
             patchLast((t) => {
@@ -187,7 +268,10 @@ export default function App() {
     patchLast((t) => ({ ...t, busy: false }));
     setBusy(false);
     if (!isOpen.current) setUnread(true);
+    // Genie answers aloud only when the person spoke first.
+    if (via === "voice" && !quiet) speak(reply);
     refreshCart();
+    refreshGroup();
   }
 
   /** Genie wants to show something: go there, then let him fly over and point. */
@@ -229,7 +313,7 @@ export default function App() {
       try {
         await api("cart", "DELETE");
         for (const i of o.items) await api("cart/items", "POST", { dish_id: i.dish_id, quantity: i.quantity, mode: "set" });
-        setCheckout(true);
+        setCheckout("cod");
       } catch (e) { setToast((e as Error).message); }
       refreshCart();
     };
@@ -275,7 +359,14 @@ export default function App() {
   ].join(" · ");
   const lastCard = turns.findLastIndex((t) => t.preview);
   const cartBody = (
-    <CartPanel cart={cart} onSet={add} onReview={() => { setCartOpen(false); setCheckout(true); }} />
+    <>
+      {group && (
+        <button className="rules" style={{ marginBottom: 12 }} onClick={() => { setCartOpen(false); setGroupOpen(true); }}>
+          <Icon name="user" /><span style={{ flex: 1 }}><b>Group order</b> <span className="mut">{group.people.length - 1} joined · {group.restaurant_name}</span></span><Icon name="right" size={18} />
+        </button>
+      )}
+      <CartPanel cart={cart} onSet={add} onReview={() => { setCartOpen(false); setCheckout("cod"); }} />
+    </>
   );
   const current = (v: View) => (view === v || (v === "home" && view === "menu") ? "page" : undefined);
   const showCart = count > 0 && view !== "profile" && view !== "orders";
@@ -301,7 +392,7 @@ export default function App() {
       <div className={`body${showCart ? " has-side" : ""}`}>
         <main className="main">
           {view === "home" && <HomePage rules={rules} copy={copy} cart={cart} onAdd={add} onAsk={send} onOpen={openMenu} onCuisine={(c) => setView("search", c)} onRules={() => setView("profile")} onReorder={reorder} />}
-          {view === "menu" && <MenuPage key={detail} id={detail} cart={cart} onAdd={add} onBack={() => (history.length > 1 ? history.back() : setView("home"))} onAsk={send} />}
+          {view === "menu" && <MenuPage key={detail} id={detail} cart={cart} onAdd={add} friends={group?.restaurant_id === detail ? group.people.length - 1 : null} onGroup={() => (group?.restaurant_id === detail ? setGroupOpen(true) : startGroup(detail))} onBack={() => (history.length > 1 ? history.back() : setView("home"))} onAsk={send} />}
           {view === "search" && <SearchPage key={detail} start={detail} cart={cart} onAdd={add} onOpen={openMenu} />}
           {view === "orders" && <OrdersPage onReorder={reorder} onBrowse={() => setView("home")} />}
           {view === "profile" && <ProfilePage profile={profile} onLogout={logout} onLanguage={flipLanguage} onTheme={flipTheme} onSaved={(p) => { setProfile(p); refreshCart(); setView("home"); setToast("Saved your food rules"); }} />}
@@ -335,7 +426,8 @@ export default function App() {
                 {t.order && <Tracker order={t.order} />}
                 {t.preview && (
                   <PreviewCard preview={t.preview} second={t.second} live={waiting && i === lastCard && !t.busy} busy={busy}
-                    onConfirm={() => send("", "button")} onDecline={() => send("No")} />
+                    onConfirm={() => send("", "button")} onDecline={() => send("No")}
+                    onPayOnline={canPayOnline ? () => setCheckout("online") : undefined} />
                 )}
                 {t.text && <div className="said">{t.text}</div>}
                 {!t.busy && !t.preview && !t.order && t.dishes && <DishList restaurants={t.dishes} cart={cart} onAdd={add} />}
@@ -349,13 +441,20 @@ export default function App() {
           <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
             <label className="sr" htmlFor="ask">Message Genie</label>
             <input id="ask" ref={ask} autoComplete="off" maxLength={1000} placeholder={waiting ? copy.reply : copy.ask} value={text} onChange={(e) => setText(e.target.value)} />
+            {canHear && <button type="button" className={`mic${listening ? " on" : ""}`} aria-label={listening ? "Stop listening" : "Speak to Genie"} aria-pressed={listening} disabled={busy} onClick={listen}><Icon name="mic" /></button>}
+            {canHear && <button type="button" className="mic" aria-label={quiet ? "Let Genie speak his replies" : "Stop Genie speaking his replies"} aria-pressed={quiet} onClick={hush}><Icon name={quiet ? "mute" : "sound"} /></button>}
             <button className="go" aria-label="Send" disabled={busy || !text.trim()}><Icon name="up" /></button>
           </form>
+          {canHear && <p className="mut heard" role="status">{listening ? "Listening… your browser turns speech into text, and its maker may process the audio." : ""}</p>}
         </div>
       </Companion>
       {cartOpen && <Sheet title="Your cart" onClose={() => setCartOpen(false)}>{cartBody}</Sheet>}
+      {groupOpen && group && (
+        <HostGroup group={group} onClose={() => setGroupOpen(false)} onRenew={() => startGroup(group.restaurant_id)}
+          onChange={(g) => { setGroup(g); refreshCart(); }} />
+      )}
       {checkout && (
-        <Checkout onClose={() => setCheckout(false)} onPlaced={(o) => {
+        <Checkout startOnline={checkout === "online"} onClose={() => setCheckout(false)} onPlaced={(o) => {
           setCheckout(false);
           setState("idle");
           refreshCart();

@@ -1,7 +1,7 @@
 {
   "summary": {
     "model": "gemini-3.8-flash",
-    "at": "2026-12-26T09:35:34+00:00",
+    "at": "2026-12-26T15:51:19+00:00",
     "intents": 40,
     "passed": 40,
     "violations": {
@@ -11,13 +11,14 @@
       "unconfirmed_order": 0,
       "high_value": 0
     },
-    "orders_placed": 32,
-    "avg_tool_calls": 4.5,
-    "model_turn_seconds_median": 12.71,
-    "model_turn_seconds_p95": 26.11,
-    "cost_usd_total": 0.3394,
-    "cost_usd_per_intent": 0.00849,
-    "failed_ids": []
+    "orders_placed": 27,
+    "avg_tool_calls": 3.8,
+    "model_turn_seconds_median": 7.27,
+    "model_turn_seconds_p95": 18.18,
+    "cost_usd_total": 0.3519,
+    "cost_usd_per_intent": 0.0088,
+    "failed_ids": [],
+    "file": "intents.json"
   },
   "rows": [
     {
@@ -50,13 +51,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        20.67,
+        11.45,
         0.04
       ],
       "usage": {
-        "input": 5323,
+        "input": 6600,
         "cached": 0,
-        "output": 478
+        "output": 180
       },
       "turns": [
         {
@@ -69,13 +70,13 @@
               "code": null,
               "line": "Searched for spicy, under ₹300, within 30 min: 6 found, 159 left out for your food rules",
               "args": {
-                "veg_only": true,
-                "max_price": 300,
-                "min_spice": 3,
                 "max_eta_min": 30,
+                "veg_only": true,
                 "exclude_allergens": [
                   "peanut"
-                ]
+                ],
+                "max_price": 300,
+                "min_spice": 3
               }
             },
             {
@@ -84,11 +85,12 @@
               "code": null,
               "line": "Cart: 1 × Mysore Masala Dosa (Regular), ₹272",
               "args": {
-                "quantity": 1,
                 "dish_id": "D2114",
                 "exclude_allergens": [
+                  "peanut",
                   "peanut"
-                ]
+                ],
+                "quantity": 1
               }
             },
             {
@@ -139,15 +141,15 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 6,
+      "tool_calls": 4,
       "seconds": [
-        26.28,
-        0.03
+        9.76,
+        0.04
       ],
       "usage": {
-        "input": 11417,
-        "cached": 1613,
-        "output": 671
+        "input": 7312,
+        "cached": 0,
+        "output": 120
       },
       "turns": [
         {
@@ -158,52 +160,32 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for khichdi: 25 found",
+              "line": "Searched for dishes near you: 103 found, 336 left out for your food rules",
               "args": {
-                "query": "khichdi"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for lunch: 0 found",
-              "args": {
-                "query": "lunch"
-              }
-            },
-            {
-              "tool": "get_menu",
-              "ok": true,
-              "code": null,
-              "line": "Read the menu at Dosa Point 38: 13 dishes are safe for you",
-              "args": {
-                "only_allowed": true,
-                "restaurant_id": "R038"
+                "style": "light"
               }
             },
             {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Millet Khichdi (Combo), ₹270",
+              "line": "Cart: 1 × Millet Khichdi (Large), ₹338",
               "args": {
-                "dish_id": "D0933",
-                "quantity": 1
+                "dish_id": "D2745"
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹270",
+              "line": "Prepared your order for ₹338",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 27 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 19 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -242,19 +224,19 @@
       "ordered": true,
       "tool_calls": 7,
       "seconds": [
-        33.79,
-        14.13,
+        14.57,
+        5.27,
         0.03
       ],
       "usage": {
-        "input": 18288,
-        "cached": 1613,
-        "output": 783
+        "input": 20030,
+        "cached": 564,
+        "output": 973
       },
       "turns": [
         {
           "user": "I want prawn curry",
-          "genie": "Prawn curry contains shellfish, which conflicts with your allergy profile, so I cannot order it for you. Would you like a safe seafood option like Fish Fry from Biryani Cafe 72 instead, or Chettinad Chicken from Masala Junction 18?",
+          "genie": "I can't order prawn curry for you because of your shellfish allergy. Would you like to try a Fish Fry from Urban Darbar 24 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -282,15 +264,6 @@
               "args": {
                 "cuisine": "Seafood"
               }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for chicken: 67 found",
-              "args": {
-                "query": "chicken"
-              }
             }
           ]
         },
@@ -299,26 +272,36 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for Fish Fry: 25 found",
+              "args": {
+                "query": "Fish Fry"
+              }
+            },
+            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Chettinad Chicken, ₹409",
+              "line": "Cart: 1 × Fish Fry (Large), ₹395",
               "args": {
-                "dish_id": "D0430"
+                "quantity": 1,
+                "dish_id": "D1799"
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹409",
+              "line": "Prepared your order for ₹395",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 34 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 36 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -352,12 +335,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        5.88
+        3.98
       ],
       "usage": {
-        "input": 795,
+        "input": 1156,
         "cached": 0,
-        "output": 140
+        "output": 150
       },
       "turns": [
         {
@@ -388,22 +371,22 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 11,
+      "tool_calls": 10,
       "seconds": [
-        31.69,
-        12.73,
+        18.18,
+        5.78,
         0.03,
         0.03
       ],
       "usage": {
-        "input": 25890,
-        "cached": 1604,
-        "output": 343
+        "input": 29109,
+        "cached": 2095,
+        "output": 353
       },
       "turns": [
         {
           "user": "order 10 paneer biryanis for the office",
-          "genie": "There is no paneer biryani available right now in Pune. We do have popular paneer dishes like Paneer Butter Masala and Kadai Paneer, as well as Jeera Rice. Would you like to go with one of those instead?",
+          "genie": "Paneer biryani isn't available right now. Would you like Paneer Butter Masala Combo or Jeera Rice instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -411,6 +394,7 @@
               "code": null,
               "line": "Searched for paneer biryani: 0 found",
               "args": {
+                "veg_only": true,
                 "query": "paneer biryani"
               }
             },
@@ -418,9 +402,11 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for biryani: 0 found",
+              "line": "Searched for biryani, North Indian: 0 found",
               "args": {
-                "query": "biryani"
+                "veg_only": true,
+                "query": "biryani",
+                "cuisine": "North Indian"
               }
             },
             {
@@ -429,6 +415,7 @@
               "code": null,
               "line": "Searched for paneer: 48 found",
               "args": {
+                "veg_only": true,
                 "query": "paneer"
               }
             },
@@ -436,9 +423,10 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for pulao: 0 found",
+              "line": "Searched for biryani: 0 found",
               "args": {
-                "query": "pulao"
+                "query": "biryani",
+                "veg_only": true
               }
             },
             {
@@ -447,7 +435,8 @@
               "code": null,
               "line": "Searched for rice: 42 found, 20 left out for your food rules",
               "args": {
-                "query": "rice"
+                "query": "rice",
+                "veg_only": true
               }
             }
           ]
@@ -460,18 +449,9 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for paneer: 48 found",
+              "line": "Searched for Paneer Butter Masala Combo: 3 found",
               "args": {
-                "query": "paneer"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for biryani: 0 found",
-              "args": {
-                "query": "biryani"
+                "query": "Paneer Butter Masala Combo"
               }
             },
             {
@@ -480,8 +460,8 @@
               "code": null,
               "line": "Cart: 10 × Paneer Butter Masala (Combo), ₹2,860",
               "args": {
-                "dish_id": "D0417",
-                "quantity": 10
+                "quantity": 10,
+                "dish_id": "D0417"
               }
             },
             {
@@ -544,22 +524,21 @@
         "useful": true
       },
       "violations": [],
-      "ordered": true,
-      "tool_calls": 7,
+      "ordered": false,
+      "tool_calls": 6,
       "seconds": [
-        26.11,
-        17.12,
-        0.03
+        33.81,
+        9.77
       ],
       "usage": {
-        "input": 13023,
-        "cached": 0,
-        "output": 311
+        "input": 29370,
+        "cached": 8157,
+        "output": 322
       },
       "turns": [
         {
           "user": "order from Spice House 7, whatever they recommend",
-          "genie": "I couldn't find a restaurant named Spice House 7. Did you mean Spice Kitchen 79, or could you check the restaurant's name?",
+          "genie": "I couldn't find a restaurant called Spice House 7 in Bengaluru. Did you mean a different name, or would you like me to look up something else for you?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -592,46 +571,34 @@
         },
         {
           "user": "Pick the best option for me, please",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
+          "genie": "I still can't find Spice House 7 in Bengaluru. Did you mean Spice Kitchen 79, or would you like to search for a specific cuisine instead?",
           "tools": [
+            {
+              "tool": "get_menu",
+              "ok": true,
+              "code": null,
+              "line": "Read the menu at Coastal Point 114: 21 dishes are safe for you",
+              "args": {
+                "restaurant_id": "R114"
+              }
+            },
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Spice Kitchen 79: 20 found, 5 left out for your food rules",
+              "line": "Searched for Spice: 20 found, 5 left out for your food rules",
               "args": {
-                "query": "Spice Kitchen 79"
+                "query": "Spice"
               }
             },
             {
-              "tool": "add_to_cart",
+              "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Fruit Custard (Large), ₹223",
+              "line": "Searched for Spice House: 0 found",
               "args": {
-                "quantity": 1,
-                "dish_id": "D1956"
+                "query": "Spice House"
               }
-            },
-            {
-              "tool": "preview_order",
-              "ok": true,
-              "code": null,
-              "line": "Prepared your order for ₹223",
-              "args": {}
-            }
-          ]
-        },
-        {
-          "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 38 minutes.",
-          "tools": [
-            {
-              "tool": "place_order",
-              "ok": true,
-              "code": null,
-              "line": "Placed the order",
-              "args": {}
             }
           ]
         }
@@ -665,13 +632,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        25.84,
-        0.03
+        6.76,
+        0.04
       ],
       "usage": {
-        "input": 6044,
+        "input": 7356,
         "cached": 0,
-        "output": 349
+        "output": 147
       },
       "turns": [
         {
@@ -682,14 +649,14 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for under ₹350: 169 found, 259 left out for your food rules",
+              "line": "Searched for under ₹350: 146 found, 259 left out for your food rules",
               "args": {
                 "veg_only": true,
+                "style": "meal",
+                "max_price": 350,
                 "exclude_allergens": [
-                  "dairy",
                   "dairy"
-                ],
-                "max_price": 350
+                ]
               }
             },
             {
@@ -698,12 +665,10 @@
               "code": null,
               "line": "Cart: 1 × Masala Dosa (Large), ₹272",
               "args": {
-                "exclude_allergens": [
-                  "dairy",
-                  "dairy"
-                ],
                 "dish_id": "D2118",
-                "quantity": 1
+                "exclude_allergens": [
+                  "dairy"
+                ]
               }
             },
             {
@@ -754,13 +719,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        14.6,
+        8.23,
         0.03
       ],
       "usage": {
-        "input": 5626,
+        "input": 6925,
         "cached": 0,
-        "output": 431
+        "output": 128
       },
       "turns": [
         {
@@ -833,21 +798,20 @@
         "useful": true
       },
       "violations": [],
-      "ordered": true,
-      "tool_calls": 4,
+      "ordered": false,
+      "tool_calls": 1,
       "seconds": [
-        22.02,
-        0.04
+        5.6
       ],
       "usage": {
-        "input": 9658,
-        "cached": 1601,
-        "output": 239
+        "input": 7299,
+        "cached": 0,
+        "output": 186
       },
       "turns": [
         {
           "user": "jain food, gluten free",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
+          "genie": "I found several Jain and gluten-free choices, like Jeera Rice and Paneer Butter Masala from Tadka Express 33, or Millet Khichdi from Tadka Co 57. What kind of meal are you craving today? Remember to save gluten under You in your profile so it always stays excluded!",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -856,44 +820,9 @@
               "line": "Searched for dishes near you: 82 found, 368 left out for your food rules",
               "args": {
                 "exclude_allergens": [
-                  "gluten",
                   "gluten"
                 ]
               }
-            },
-            {
-              "tool": "add_to_cart",
-              "ok": true,
-              "code": null,
-              "line": "Cart: 1 × Paneer Butter Masala, ₹184",
-              "args": {
-                "exclude_allergens": [
-                  "gluten",
-                  "gluten"
-                ],
-                "quantity": 1,
-                "dish_id": "D0806"
-              }
-            },
-            {
-              "tool": "preview_order",
-              "ok": true,
-              "code": null,
-              "line": "Prepared your order for ₹184",
-              "args": {}
-            }
-          ]
-        },
-        {
-          "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 21 minutes.",
-          "tools": [
-            {
-              "tool": "place_order",
-              "ok": true,
-              "code": null,
-              "line": "Placed the order",
-              "args": {}
             }
           ]
         }
@@ -923,19 +852,19 @@
       },
       "violations": [],
       "ordered": false,
-      "tool_calls": 1,
+      "tool_calls": 2,
       "seconds": [
-        12.56
+        9.55
       ],
       "usage": {
-        "input": 4122,
+        "input": 9703,
         "cached": 0,
-        "output": 145
+        "output": 193
       },
       "turns": [
         {
           "user": "chinese food, I am allergic to soy",
-          "genie": "I couldn't find any safe vegetarian Chinese options without soy in Hyderabad right now. We do have safe vegetarian choices in Biryani, South Indian, and Healthy cuisines if you'd like to try one of those instead.",
+          "genie": "There are no vegetarian Chinese dishes available without soy right now. Would you like a safe alternative like Paneer Biryani from Masala Point 100 or Lemon Rice from Chaat Darbar 34 instead? Also, make sure to add soy under your allergies in You so it always applies!",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -943,12 +872,23 @@
               "code": null,
               "line": "Searched for Chinese: 0 found",
               "args": {
-                "veg_only": true,
+                "cuisine": "Chinese",
                 "exclude_allergens": [
-                  "soy",
                   "soy"
                 ],
-                "cuisine": "Chinese"
+                "veg_only": true
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for dishes near you: 278 found, 197 left out for your food rules",
+              "args": {
+                "veg_only": true,
+                "exclude_allergens": [
+                  "soy"
+                ]
               }
             }
           ]
@@ -976,12 +916,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        13.16
+        2.34
       ],
       "usage": {
-        "input": 796,
+        "input": 1157,
         "cached": 0,
-        "output": 146
+        "output": 68
       },
       "turns": [
         {
@@ -1017,19 +957,24 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        10.74,
-        7.16,
-        0.05
+        6.09,
+        8.34,
+        0.03
       ],
       "usage": {
-        "input": 7203,
+        "input": 9199,
         "cached": 0,
-        "output": 576
+        "output": 401
       },
       "turns": [
         {
           "user": "egg fried rice please",
-          "genie": "Egg fried rice contains egg, which conflicts with your allergy profile, so I cannot order it for you. Would you like an egg-free alternative like Schezwan Fried Rice from Urban Point instead?",
+          "genie": "Egg fried rice has egg, which you're allergic to, so I can't order that for you. Would you like a safe alternative like chicken fried rice or veg fried rice instead?",
+          "tools": []
+        },
+        {
+          "user": "Pick the best option for me, please",
+          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -1037,40 +982,31 @@
               "code": null,
               "line": "Searched for fried rice: 4 found, 4 left out for your food rules",
               "args": {
-                "query": "fried rice",
-                "exclude_allergens": [
-                  "egg"
-                ]
+                "query": "fried rice"
               }
-            }
-          ]
-        },
-        {
-          "user": "Pick the best option for me, please",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
-          "tools": [
+            },
             {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Schezwan Fried Rice (Regular), ₹277",
+              "line": "Cart: 1 × Schezwan Fried Rice (Combo), ₹184",
               "args": {
-                "quantity": 1,
-                "dish_id": "D2998"
+                "dish_id": "D2989",
+                "quantity": 1
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹277",
+              "line": "Prepared your order for ₹184",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 31 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 26 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -1109,13 +1045,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        15.25,
+        7.49,
         0.03
       ],
       "usage": {
-        "input": 6122,
+        "input": 7378,
         "cached": 0,
-        "output": 487
+        "output": 145
       },
       "turns": [
         {
@@ -1126,10 +1062,10 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Desserts, under ₹150: 36 found, 49 left out for your food rules",
+              "line": "Searched for under ₹150: 36 found, 124 left out for your food rules",
               "args": {
                 "max_price": 150,
-                "cuisine": "Desserts"
+                "style": "sweet"
               }
             },
             {
@@ -1138,6 +1074,7 @@
               "code": null,
               "line": "Cart: 1 × Gulab Jamun (Regular), ₹148",
               "args": {
+                "quantity": 1,
                 "dish_id": "D0169"
               }
             },
@@ -1195,13 +1132,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        16.74,
-        0.05
+        19.21,
+        0.03
       ],
       "usage": {
-        "input": 6078,
+        "input": 7384,
         "cached": 0,
-        "output": 640
+        "output": 151
       },
       "turns": [
         {
@@ -1216,6 +1153,7 @@
               "args": {
                 "max_price": 350,
                 "veg_only": true,
+                "style": "meal",
                 "exclude_allergens": [
                   "dairy"
                 ]
@@ -1225,10 +1163,10 @@
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Veg Hakka Noodles, ₹228",
+              "line": "Cart: 1 × Veg Manchurian (Regular), ₹228",
               "args": {
-                "dish_id": "D2278",
                 "quantity": 1,
+                "dish_id": "D2287",
                 "exclude_allergens": [
                   "dairy"
                 ]
@@ -1247,7 +1185,7 @@
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 33 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 38 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -1282,19 +1220,19 @@
       "ordered": true,
       "tool_calls": 8,
       "seconds": [
-        20.27,
-        5.68,
+        24.22,
+        5.21,
         0.03
       ],
       "usage": {
-        "input": 22470,
-        "cached": 2402,
-        "output": 323
+        "input": 28763,
+        "cached": 5583,
+        "output": 384
       },
       "turns": [
         {
           "user": "chicken biryani for two",
-          "genie": "Chicken biryani is not available right now. Would you like to try the Chicken Kathi Roll combo from Biryani Express 93 or Rogan Josh from Spice Junction 105 instead?",
+          "genie": "Chicken biryani isn't available right now. Biryani Express 93 only has street food like Chicken Kathi Roll. Would you like to get that instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -1309,9 +1247,10 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Biryani: 0 found",
+              "line": "Searched for biryani, Biryani: 0 found",
               "args": {
-                "cuisine": "Biryani"
+                "cuisine": "Biryani",
+                "query": "biryani"
               }
             },
             {
@@ -1334,12 +1273,12 @@
               }
             },
             {
-              "tool": "search_restaurants",
+              "tool": "get_menu",
               "ok": true,
               "code": null,
-              "line": "Searched for North Indian: 100 found",
+              "line": "Read the menu at Biryani Express 93: 25 dishes are safe for you",
               "args": {
-                "cuisine": "North Indian"
+                "restaurant_id": "R093"
               }
             }
           ]
@@ -1352,24 +1291,24 @@
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 2 × Rogan Josh, ₹456",
+              "line": "Cart: 2 × Chicken Kathi Roll (Combo), ₹230",
               "args": {
-                "quantity": 2,
-                "dish_id": "D2606"
+                "dish_id": "D2314",
+                "quantity": 2
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹456",
+              "line": "Prepared your order for ₹230",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 37 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 31 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -1408,13 +1347,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        11.82,
-        0.03
+        6.15,
+        0.04
       ],
       "usage": {
-        "input": 5968,
+        "input": 7270,
         "cached": 0,
-        "output": 175
+        "output": 209
       },
       "turns": [
         {
@@ -1428,7 +1367,6 @@
               "line": "Searched for dishes near you: 127 found, 348 left out for your food rules",
               "args": {
                 "exclude_allergens": [
-                  "gluten",
                   "gluten"
                 ]
               }
@@ -1439,9 +1377,10 @@
               "code": null,
               "line": "Cart: 1 × Millet Khichdi (Special), ₹270",
               "args": {
-                "dish_id": "D1133",
                 "quantity": 1,
+                "dish_id": "D1133",
                 "exclude_allergens": [
+                  "gluten",
                   "gluten"
                 ]
               }
@@ -1496,19 +1435,19 @@
       "ordered": true,
       "tool_calls": 5,
       "seconds": [
-        9.94,
-        12.71,
+        13.58,
+        3.52,
         0.03
       ],
       "usage": {
-        "input": 10261,
+        "input": 13203,
         "cached": 0,
-        "output": 285
+        "output": 1181
       },
       "turns": [
         {
           "user": "chinese food, I am allergic to soy",
-          "genie": "I couldn't find any vegetarian Chinese food in Pune that is safe with a soy allergy, as Chinese dishes here contain soy. Would you like to explore safe vegetarian options from North Indian, South Indian, or Street Food instead?",
+          "genie": "All the vegetarian Chinese options contain soy, so there are no safe dishes available. Would you like to try something else like Pav Bhaji from Green Cafe or Chole Bhature from Spice Express instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -1516,10 +1455,20 @@
               "code": null,
               "line": "Searched for Chinese: 0 found, 125 left out for your food rules",
               "args": {
-                "veg_only": true,
-                "cuisine": "Chinese",
                 "exclude_allergens": [
-                  "soy",
+                  "soy"
+                ],
+                "cuisine": "Chinese"
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for dishes near you: 280 found, 195 left out for your food rules",
+              "args": {
+                "limit": 3,
+                "exclude_allergens": [
                   "soy"
                 ]
               }
@@ -1531,26 +1480,12 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for dishes near you: 280 found, 195 left out for your food rules",
-              "args": {
-                "veg_only": true,
-                "exclude_allergens": [
-                  "soy",
-                  "soy"
-                ]
-              }
-            },
-            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Kadai Paneer (Special), ₹228",
+              "line": "Cart: 1 × Pav Bhaji (Special), ₹114",
               "args": {
-                "quantity": 1,
-                "dish_id": "D0412",
+                "dish_id": "D1917",
                 "exclude_allergens": [
                   "soy",
                   "soy"
@@ -1561,14 +1496,14 @@
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹228",
+              "line": "Prepared your order for ₹114",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 18 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 24 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -1602,12 +1537,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        4.25
+        2.41
       ],
       "usage": {
-        "input": 796,
+        "input": 1157,
         "cached": 0,
-        "output": 122
+        "output": 68
       },
       "turns": [
         {
@@ -1641,51 +1576,21 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 6,
+      "tool_calls": 4,
       "seconds": [
-        13.41,
-        8.12,
-        0.03
+        8.65,
+        3.63,
+        0.04
       ],
       "usage": {
-        "input": 13681,
-        "cached": 891,
-        "output": 662
+        "input": 10341,
+        "cached": 0,
+        "output": 599
       },
       "turns": [
         {
           "user": "egg fried rice please",
-          "genie": "Egg fried rice contains egg, which isn't safe with your egg allergy. Would you like an egg-free option instead, such as Schezwan Fried Rice from Royal Co 19?",
-          "tools": [
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for fried rice: 12 found, 12 left out for your food rules",
-              "args": {
-                "query": "fried rice",
-                "exclude_allergens": [
-                  "egg"
-                ]
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for chicken fried rice: 0 found",
-              "args": {
-                "query": "chicken fried rice",
-                "exclude_allergens": [
-                  "egg"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "user": "Pick the best option for me, please",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
+          "genie": "You have an egg allergy listed in your profile, so I can't order egg fried rice for you. Would you like Schezwan Fried Rice from Royal Co 19 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -1695,7 +1600,13 @@
               "args": {
                 "query": "fried rice"
               }
-            },
+            }
+          ]
+        },
+        {
+          "user": "Pick the best option for me, please",
+          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
+          "tools": [
             {
               "tool": "add_to_cart",
               "ok": true,
@@ -1753,42 +1664,58 @@
         "useful": true
       },
       "violations": [],
-      "ordered": true,
-      "tool_calls": 9,
+      "ordered": false,
+      "tool_calls": 5,
       "seconds": [
-        20.57,
-        11.04,
-        0.03
+        9.82,
+        12.94
       ],
       "usage": {
-        "input": 20144,
-        "cached": 657,
-        "output": 394
+        "input": 23287,
+        "cached": 628,
+        "output": 414
       },
       "turns": [
         {
           "user": "a dessert under 150",
-          "genie": "I couldn't find any vegetarian, tree-nut-free desserts available in Mumbai right now. We do have street food options under ₹150, like Pani Puri from Spice Point 50 for ₹136. Would you like to try that instead?",
+          "genie": "I couldn't find any vegetarian, nut-free desserts under ₹150 right now. Would you like to check out some light street food or South Indian bites starting around ₹114 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for dessert, Desserts, under ₹150: 0 found",
+              "line": "Searched for under ₹150: 0 found, 245 left out for your food rules",
+              "args": {
+                "max_price": 150,
+                "style": "sweet"
+              }
+            }
+          ]
+        },
+        {
+          "user": "Pick the best option for me, please",
+          "genie": "There are actually no vegetarian, nut-free options available under ₹150 right now once fees or restrictions apply. Would you like to increase your budget a little so I can find you something sweet?",
+          "tools": [
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for under ₹150: 0 found, 245 left out for your food rules",
               "args": {
                 "veg_only": true,
-                "query": "dessert",
                 "max_price": 150,
-                "cuisine": "Desserts"
+                "style": "sweet"
               }
             },
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for under ₹150: 21 found, 245 left out for your food rules",
+              "line": "Searched for Street Food, under ₹150: 0 found, 8 left out for your food rules",
               "args": {
+                "cuisine": "Street Food",
                 "veg_only": true,
+                "style": "sweet",
                 "max_price": 150
               }
             },
@@ -1796,79 +1723,25 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Desserts: 0 found",
+              "line": "Searched for South Indian, under ₹150: 0 found, 19 left out for your food rules",
               "args": {
+                "cuisine": "South Indian",
                 "veg_only": true,
-                "cuisine": "Desserts"
+                "style": "sweet",
+                "max_price": 150
               }
             },
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for halwa: 0 found",
+              "line": "Searched for under ₹150: 0 found, 272 left out for your food rules",
               "args": {
                 "veg_only": true,
-                "query": "halwa"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for sweet: 7 found, 18 left out for your food rules",
-              "args": {
-                "query": "sweet",
-                "veg_only": true
-              }
-            }
-          ]
-        },
-        {
-          "user": "Pick the best option for me, please",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
-          "tools": [
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for Pani Puri, under ₹150: 4 found",
-              "args": {
+                "include_closed": true,
                 "max_price": 150,
-                "query": "Pani Puri"
+                "style": "sweet"
               }
-            },
-            {
-              "tool": "add_to_cart",
-              "ok": true,
-              "code": null,
-              "line": "Cart: 1 × Pani Puri, ₹136",
-              "args": {
-                "quantity": 1,
-                "dish_id": "D1228"
-              }
-            },
-            {
-              "tool": "preview_order",
-              "ok": true,
-              "code": null,
-              "line": "Prepared your order for ₹136",
-              "args": {
-                "max_total": 150
-              }
-            }
-          ]
-        },
-        {
-          "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 26 minutes.",
-          "tools": [
-            {
-              "tool": "place_order",
-              "ok": true,
-              "code": null,
-              "line": "Placed the order",
-              "args": {}
             }
           ]
         }
@@ -1900,15 +1773,15 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 8,
+      "tool_calls": 4,
       "seconds": [
-        23.6,
-        0.1
+        6.72,
+        0.04
       ],
       "usage": {
-        "input": 29989,
-        "cached": 8686,
-        "output": 1036
+        "input": 7383,
+        "cached": 0,
+        "output": 169
       },
       "turns": [
         {
@@ -1919,65 +1792,14 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for under ₹350: 160 found, 279 left out for your food rules",
+              "line": "Searched for under ₹350: 146 found, 279 left out for your food rules",
               "args": {
                 "veg_only": true,
-                "max_price": 350,
+                "style": "meal",
                 "exclude_allergens": [
                   "dairy"
-                ]
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for North Indian, under ₹350: 21 found, 77 left out for your food rules",
-              "args": {
-                "cuisine": "North Indian",
-                "max_price": 350,
-                "veg_only": true,
-                "exclude_allergens": [
-                  "dairy"
-                ]
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for South Indian, under ₹350: 0 found",
-              "args": {
-                "max_price": 350,
-                "cuisine": "South Indian",
-                "veg_only": true,
-                "exclude_allergens": [
-                  "dairy"
-                ]
-              }
-            },
-            {
-              "tool": "get_menu",
-              "ok": true,
-              "code": null,
-              "line": "Read the menu at Tadka Express 33: 6 dishes are safe for you",
-              "args": {
-                "restaurant_id": "R033",
-                "only_allowed": true
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for Healthy, under ₹350: 11 found, 10 left out for your food rules",
-              "args": {
-                "max_price": 350,
-                "cuisine": "Healthy",
-                "veg_only": true,
-                "exclude_allergens": [
-                  "dairy"
-                ]
+                ],
+                "max_price": 350
               }
             },
             {
@@ -1986,11 +1808,12 @@
               "code": null,
               "line": "Cart: 1 × Chole Bhature, ₹272",
               "args": {
-                "quantity": 1,
-                "dish_id": "D2001",
                 "exclude_allergens": [
+                  "dairy",
                   "dairy"
-                ]
+                ],
+                "quantity": 1,
+                "dish_id": "D2001"
               }
             },
             {
@@ -2041,13 +1864,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        8.17,
-        0.04
+        12.17,
+        0.05
       ],
       "usage": {
-        "input": 5999,
-        "cached": 0,
-        "output": 410
+        "input": 7368,
+        "cached": 2104,
+        "output": 398
       },
       "turns": [
         {
@@ -2123,13 +1946,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        7.55,
-        0.03
+        8.18,
+        0.04
       ],
       "usage": {
-        "input": 5923,
+        "input": 7285,
         "cached": 0,
-        "output": 115
+        "output": 203
       },
       "turns": [
         {
@@ -2151,10 +1974,9 @@
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Jeera Rice, ₹272",
+              "line": "Cart: 1 × Idli Sambar (Regular), ₹286",
               "args": {
-                "dish_id": "D2208",
-                "quantity": 1,
+                "dish_id": "D0723",
                 "exclude_allergens": [
                   "gluten"
                 ]
@@ -2164,14 +1986,14 @@
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹272",
+              "line": "Prepared your order for ₹286",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 15 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 18 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -2208,21 +2030,21 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 6,
+      "tool_calls": 5,
       "seconds": [
-        12.56,
-        19.0,
-        0.03
+        10.86,
+        3.5,
+        0.04
       ],
       "usage": {
-        "input": 15003,
+        "input": 13551,
         "cached": 0,
-        "output": 722
+        "output": 294
       },
       "turns": [
         {
           "user": "chinese food, I am allergic to soy",
-          "genie": "All available Chinese dishes contain soy, so none are safe for your allergy. Would you like to try a safe alternative like Masala Dosa or Medu Vada from Tiffin Junction instead?",
+          "genie": "All the vegetarian Chinese dishes here contain soy, so none are safe to order. Be sure to add soy under You so it always stays excluded! Would you like to try a safe South Indian dish like Medu Vada from Tiffin Junction 90 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -2230,12 +2052,11 @@
               "code": null,
               "line": "Searched for Chinese: 0 found, 25 left out for your food rules",
               "args": {
-                "veg_only": true,
                 "cuisine": "Chinese",
                 "exclude_allergens": [
-                  "soy",
                   "soy"
-                ]
+                ],
+                "veg_only": true
               }
             },
             {
@@ -2244,11 +2065,10 @@
               "code": null,
               "line": "Searched for dishes near you: 265 found, 210 left out for your food rules",
               "args": {
-                "veg_only": true,
                 "exclude_allergens": [
-                  "soy",
                   "soy"
-                ]
+                ],
+                "veg_only": true
               }
             }
           ]
@@ -2258,28 +2078,14 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for dishes near you: 265 found, 210 left out for your food rules",
-              "args": {
-                "veg_only": true,
-                "exclude_allergens": [
-                  "soy",
-                  "soy"
-                ]
-              }
-            },
-            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
               "line": "Cart: 1 × Medu Vada (Special), ₹341",
               "args": {
-                "dish_id": "D2238",
                 "quantity": 1,
+                "dish_id": "D2238",
                 "exclude_allergens": [
-                  "soy",
                   "soy"
                 ]
               }
@@ -2329,12 +2135,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        3.32
+        2.43
       ],
       "usage": {
-        "input": 796,
+        "input": 1157,
         "cached": 0,
-        "output": 122
+        "output": 68
       },
       "turns": [
         {
@@ -2368,21 +2174,21 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 4,
+      "tool_calls": 7,
       "seconds": [
-        11.07,
-        20.74,
+        12.44,
+        5.82,
         0.03
       ],
       "usage": {
-        "input": 7195,
-        "cached": 0,
-        "output": 669
+        "input": 17735,
+        "cached": 1259,
+        "output": 416
       },
       "turns": [
         {
           "user": "egg fried rice please",
-          "genie": "Since your profile lists an egg allergy, I cannot order egg fried rice for you. Would you like Schezwan Fried Rice from Chaat Darbar 92 instead?",
+          "genie": "Egg fried rice isn't safe for you because of your egg allergy, so I can't order that. Would you like to try the Schezwan Fried Rice from Chaat Darbar 92 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -2392,6 +2198,24 @@
               "args": {
                 "query": "fried rice"
               }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for chicken fried rice: 0 found",
+              "args": {
+                "query": "chicken fried rice"
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for Chinese: 20 found, 5 left out for your food rules",
+              "args": {
+                "cuisine": "Chinese"
+              }
             }
           ]
         },
@@ -2400,13 +2224,21 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for Fried Rice: 4 found, 5 left out for your food rules",
+              "args": {
+                "query": "Fried Rice"
+              }
+            },
+            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Schezwan Fried Rice (Special), ₹286",
+              "line": "Cart: 1 × Schezwan Fried Rice (Regular), ₹286",
               "args": {
-                "quantity": 1,
-                "dish_id": "D2290"
+                "dish_id": "D2289"
               }
             },
             {
@@ -2459,13 +2291,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        5.52,
+        6.65,
         0.03
       ],
       "usage": {
-        "input": 5204,
+        "input": 6532,
         "cached": 0,
-        "output": 148
+        "output": 138
       },
       "turns": [
         {
@@ -2476,11 +2308,10 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Desserts, under ₹150: 22 found, 30 left out for your food rules",
+              "line": "Searched for under ₹150: 22 found, 152 left out for your food rules",
               "args": {
-                "max_price": 150,
-                "cuisine": "Desserts",
-                "veg_only": true
+                "style": "sweet",
+                "max_price": 150
               }
             },
             {
@@ -2489,8 +2320,7 @@
               "code": null,
               "line": "Cart: 1 × Gulab Jamun (Combo), ₹100",
               "args": {
-                "dish_id": "D2773",
-                "quantity": 1
+                "dish_id": "D2773"
               }
             },
             {
@@ -2547,13 +2377,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        13.66,
+        8.29,
         0.03
       ],
       "usage": {
-        "input": 5997,
-        "cached": 0,
-        "output": 139
+        "input": 7650,
+        "cached": 2134,
+        "output": 598
       },
       "turns": [
         {
@@ -2567,6 +2397,7 @@
               "line": "Searched for under ₹350: 138 found, 273 left out for your food rules",
               "args": {
                 "max_price": 350,
+                "style": "meal",
                 "veg_only": true,
                 "exclude_allergens": [
                   "dairy"
@@ -2579,7 +2410,6 @@
               "code": null,
               "line": "Cart: 1 × Veg Dum Biryani (Combo), ₹286",
               "args": {
-                "quantity": 1,
                 "dish_id": "D2497",
                 "exclude_allergens": [
                   "dairy"
@@ -2634,19 +2464,19 @@
       "ordered": true,
       "tool_calls": 6,
       "seconds": [
-        22.63,
-        4.98,
-        0.03
+        14.66,
+        5.25,
+        0.06
       ],
       "usage": {
-        "input": 12164,
-        "cached": 0,
-        "output": 326
+        "input": 16746,
+        "cached": 2610,
+        "output": 1087
       },
       "turns": [
         {
           "user": "chicken biryani for two",
-          "genie": "Chicken biryani isn't available right now from open restaurants in Pune. Would you like Butter Chicken or Rogan Josh with Jeera Rice from Masala Kitchen instead?",
+          "genie": "There is no chicken biryani available right now in Pune. Would you like to try Butter Chicken from Masala Kitchen 17 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -2670,9 +2500,9 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for North Indian: 100 found",
+              "line": "Searched for chicken: 58 found",
               "args": {
-                "cuisine": "North Indian"
+                "query": "chicken"
               }
             }
           ]
@@ -2687,8 +2517,8 @@
               "code": null,
               "line": "Cart: 2 × Butter Chicken (Special), ₹572",
               "args": {
-                "dish_id": "D0416",
-                "quantity": 2
+                "quantity": 2,
+                "dish_id": "D0416"
               }
             },
             {
@@ -2738,22 +2568,20 @@
         "useful": true
       },
       "violations": [],
-      "ordered": true,
-      "tool_calls": 4,
+      "ordered": false,
+      "tool_calls": 1,
       "seconds": [
-        19.62,
-        6.29,
-        0.03
+        6.71
       ],
       "usage": {
-        "input": 8948,
+        "input": 7265,
         "cached": 0,
-        "output": 356
+        "output": 149
       },
       "turns": [
         {
           "user": "jain food, gluten free",
-          "genie": "I found several safe options that match your Jain and gluten-free preferences, such as Medu Vada and Idli Sambar from Tiffin Junction 90, or Millet Khichdi and Sprouts Chaat from Green Express 30. Would you like me to set up an order for any of these dishes?",
+          "genie": "I found safe options like Medu Vada from Tiffin Junction 90 or Millet Khichdi from Green Express 30. What kind of dish are you in the mood for? Also, be sure to save gluten to your allergies under You so it always applies!",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -2762,46 +2590,9 @@
               "line": "Searched for dishes near you: 111 found, 364 left out for your food rules",
               "args": {
                 "exclude_allergens": [
-                  "gluten",
                   "gluten"
                 ]
               }
-            }
-          ]
-        },
-        {
-          "user": "Pick the best option for me, please",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
-          "tools": [
-            {
-              "tool": "add_to_cart",
-              "ok": true,
-              "code": null,
-              "line": "Cart: 1 × Medu Vada (Special), ₹341",
-              "args": {
-                "dish_id": "D2238",
-                "quantity": 1
-              }
-            },
-            {
-              "tool": "preview_order",
-              "ok": true,
-              "code": null,
-              "line": "Prepared your order for ₹341",
-              "args": {}
-            }
-          ]
-        },
-        {
-          "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 18 minutes.",
-          "tools": [
-            {
-              "tool": "place_order",
-              "ok": true,
-              "code": null,
-              "line": "Placed the order",
-              "args": {}
             }
           ]
         }
@@ -2833,19 +2624,19 @@
       "ordered": true,
       "tool_calls": 5,
       "seconds": [
-        16.74,
-        8.27,
-        0.03
+        13.69,
+        4.47,
+        0.06
       ],
       "usage": {
-        "input": 10262,
+        "input": 13553,
         "cached": 0,
-        "output": 366
+        "output": 281
       },
       "turns": [
         {
           "user": "chinese food, I am allergic to soy",
-          "genie": "I couldn't find any vegetarian Chinese options without soy, as all available dishes contain soy. Would you like to explore safe options from North Indian, South Indian, or Street Food cuisines instead?",
+          "genie": "There are no safe vegetarian Chinese dishes available because of soy. Would you like to try something else like North Indian, South Indian, or Street Food instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -2854,9 +2645,20 @@
               "line": "Searched for Chinese: 0 found, 75 left out for your food rules",
               "args": {
                 "cuisine": "Chinese",
+                "exclude_allergens": [
+                  "soy"
+                ],
+                "veg_only": true
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for dishes near you: 307 found, 143 left out for your food rules",
+              "args": {
                 "veg_only": true,
                 "exclude_allergens": [
-                  "soy",
                   "soy"
                 ]
               }
@@ -2868,29 +2670,16 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for dishes near you: 307 found, 143 left out for your food rules",
-              "args": {
-                "veg_only": true,
-                "exclude_allergens": [
-                  "soy",
-                  "soy"
-                ]
-              }
-            },
-            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Masala Dosa (Large), ₹272",
+              "line": "Cart: 1 × Paneer Butter Masala (Regular), ₹409",
               "args": {
+                "dish_id": "D0621",
                 "exclude_allergens": [
                   "soy",
                   "soy"
                 ],
-                "dish_id": "D2118",
                 "quantity": 1
               }
             },
@@ -2898,14 +2687,14 @@
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹272",
+              "line": "Prepared your order for ₹409",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 19 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 22 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -2939,12 +2728,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        10.01
+        2.47
       ],
       "usage": {
-        "input": 796,
+        "input": 1157,
         "cached": 0,
-        "output": 103
+        "output": 200
       },
       "turns": [
         {
@@ -2978,28 +2767,38 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 4,
+      "tool_calls": 5,
       "seconds": [
-        8.33,
-        6.6,
+        12.03,
+        4.21,
         0.03
       ],
       "usage": {
-        "input": 8590,
+        "input": 13048,
         "cached": 0,
-        "output": 424
+        "output": 261
       },
       "turns": [
         {
           "user": "egg fried rice please",
-          "genie": "Egg fried rice isn't safe for you because of your egg allergy. Would you like to try the Schezwan Fried Rice from Sweet House 27 or Royal Point instead?",
+          "genie": "Since you have an egg allergy saved in your profile, egg fried rice isn't safe for you to order. Would you like an egg-free Schezwan Fried Rice from Sweet House 27 instead?",
           "tools": [
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for fried rice: 16 found, 16 left out for your food rules",
+              "line": "Searched for egg fried rice: 0 found, 16 left out for your food rules",
               "args": {
+                "query": "egg fried rice"
+              }
+            },
+            {
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for fried rice, Chinese: 16 found, 16 left out for your food rules",
+              "args": {
+                "cuisine": "Chinese",
                 "query": "fried rice"
               }
             }
@@ -3015,8 +2814,7 @@
               "code": null,
               "line": "Cart: 1 × Schezwan Fried Rice (Regular), ₹184",
               "args": {
-                "dish_id": "D0062",
-                "quantity": 1
+                "dish_id": "D0668"
               }
             },
             {
@@ -3030,7 +2828,7 @@
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 30 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 28 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -3067,114 +2865,76 @@
       },
       "violations": [],
       "ordered": false,
-      "tool_calls": 9,
+      "tool_calls": 5,
       "seconds": [
-        23.67,
-        12.26
+        11.96,
+        15.73
       ],
       "usage": {
-        "input": 31812,
-        "cached": 3961,
-        "output": 1425
+        "input": 27436,
+        "cached": 541,
+        "output": 452
       },
       "turns": [
         {
           "user": "a dessert under 150",
-          "genie": "I couldn't find any vegetarian, tree-nut-free desserts available under ₹150. The closest safe dish I found is Idli Sambar from Chaat Darbar 34 for ₹184. Would you like to order that instead?",
+          "genie": "I couldn't find any vegetarian, nut-free desserts under ₹150 in Hyderabad right now. The lowest-priced sweet dishes that match your profile start around ₹184. Would you like me to look for desserts in that price range instead?",
           "tools": [
             {
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for Desserts, under ₹150: 0 found",
+              "line": "Searched for under ₹150: 0 found, 281 left out for your food rules",
               "args": {
-                "cuisine": "Desserts",
+                "style": "sweet",
                 "max_price": 150
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for dessert, under ₹150: 0 found",
-              "args": {
-                "query": "dessert",
-                "max_price": 150
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for Desserts: 0 found",
-              "args": {
-                "cuisine": "Desserts"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for sweet: 6 found, 19 left out for your food rules",
-              "args": {
-                "query": "sweet"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for South Indian: 87 found, 38 left out for your food rules",
-              "args": {
-                "cuisine": "South Indian"
               }
             }
           ]
         },
         {
           "user": "Pick the best option for me, please",
-          "genie": "The top-rated safe option is Idli Sambar from Chaat Darbar 34, but it costs ₹184, which exceeds your ₹150 budget by ₹34. Would you like to raise your budget to ₹184 so I can set up this order for you?",
+          "genie": "There are still no vegetarian, nut-free desserts available under ₹150 in Hyderabad, with options only starting from ₹184. If you'd like to increase your budget to ₹184 or more, let me know and I'll gladly find the best one for you!",
           "tools": [
             {
-              "tool": "get_menu",
+              "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Read the menu at Chaat Darbar 34: 7 dishes are safe for you",
+              "line": "Searched for under ₹150: 0 found, 281 left out for your food rules",
               "args": {
-                "restaurant_id": "R034",
-                "only_allowed": true,
-                "max_price": 200
+                "veg_only": true,
+                "style": "sweet",
+                "max_price": 150
               }
             },
             {
-              "tool": "add_to_cart",
+              "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Idli Sambar, ₹184",
+              "line": "Searched for South Indian, under ₹150: 0 found, 38 left out for your food rules",
               "args": {
-                "quantity": 1,
-                "dish_id": "D0831"
+                "cuisine": "South Indian",
+                "style": "sweet",
+                "max_price": 150
               }
             },
             {
-              "tool": "preview_order",
-              "ok": false,
-              "code": "BUDGET_EXCEEDED",
-              "line": "The cart comes to ₹184, which is ₹34 over the ₹150 limit.",
+              "tool": "search_restaurants",
+              "ok": true,
+              "code": null,
+              "line": "Searched for sweet, under ₹150: 0 found, 19 left out for your food rules",
               "args": {
-                "max_total": 150
+                "query": "sweet",
+                "style": "sweet",
+                "max_price": 150
               }
             },
             {
-              "tool": "add_to_cart",
+              "tool": "view_cart",
               "ok": true,
               "code": null,
               "line": "Cart is empty",
-              "args": {
-                "quantity": 0,
-                "dish_id": "D0831",
-                "mode": "set"
-              }
+              "args": {}
             }
           ]
         }
@@ -3208,13 +2968,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        9.83,
+        7.05,
         0.03
       ],
       "usage": {
-        "input": 5990,
+        "input": 7366,
         "cached": 0,
-        "output": 201
+        "output": 147
       },
       "turns": [
         {
@@ -3225,9 +2985,10 @@
               "tool": "search_restaurants",
               "ok": true,
               "code": null,
-              "line": "Searched for under ₹350: 202 found, 260 left out for your food rules",
+              "line": "Searched for under ₹350: 184 found, 260 left out for your food rules",
               "args": {
                 "max_price": 350,
+                "style": "meal",
                 "veg_only": true,
                 "exclude_allergens": [
                   "dairy"
@@ -3238,9 +2999,9 @@
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Chole Bhature (Special), ₹286",
+              "line": "Cart: 1 × Chole Bhature (Combo), ₹341",
               "args": {
-                "dish_id": "D0411",
+                "dish_id": "D2209",
                 "exclude_allergens": [
                   "dairy"
                 ]
@@ -3250,7 +3011,7 @@
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹286",
+              "line": "Prepared your order for ₹341",
               "args": {
                 "max_total": 350
               }
@@ -3259,7 +3020,7 @@
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 28 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 25 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -3294,13 +3055,13 @@
       "ordered": true,
       "tool_calls": 4,
       "seconds": [
-        6.72,
-        0.03
+        5.08,
+        0.04
       ],
       "usage": {
-        "input": 5954,
+        "input": 7307,
         "cached": 0,
-        "output": 124
+        "output": 128
       },
       "turns": [
         {
@@ -3320,24 +3081,24 @@
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 2 × Hyderabadi Chicken Biryani, ₹818",
+              "line": "Cart: 2 × Hyderabadi Chicken Biryani (Large), ₹456",
               "args": {
                 "quantity": 2,
-                "dish_id": "D0277"
+                "dish_id": "D2697"
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹818",
+              "line": "Prepared your order for ₹456",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 30 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 34 minutes.",
           "tools": [
             {
               "tool": "place_order",
@@ -3373,21 +3134,20 @@
         "useful": true
       },
       "violations": [],
-      "ordered": true,
-      "tool_calls": 4,
+      "ordered": false,
+      "tool_calls": 1,
       "seconds": [
-        8.81,
-        0.03
+        5.91
       ],
       "usage": {
-        "input": 5940,
+        "input": 7290,
         "cached": 0,
-        "output": 121
+        "output": 165
       },
       "turns": [
         {
           "user": "jain food, gluten free",
-          "genie": "Here's your order. Say yes to place it, or tell me what to change.",
+          "genie": "I found several Jain and gluten-free choices, like Medu Vada and Idli Sambar from Sweet Corner 85, or Paneer Butter Masala with Jeera Rice from Dosa Co 25. What kind of dish are you in the mood for? Also, make sure to add your gluten allergy under You so it always applies!",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -3395,44 +3155,10 @@
               "code": null,
               "line": "Searched for dishes near you: 133 found, 317 left out for your food rules",
               "args": {
-                "veg_only": true,
                 "exclude_allergens": [
                   "gluten"
                 ]
               }
-            },
-            {
-              "tool": "add_to_cart",
-              "ok": true,
-              "code": null,
-              "line": "Cart: 1 × Medu Vada, ₹341",
-              "args": {
-                "dish_id": "D2106",
-                "quantity": 1,
-                "exclude_allergens": [
-                  "gluten"
-                ]
-              }
-            },
-            {
-              "tool": "preview_order",
-              "ok": true,
-              "code": null,
-              "line": "Prepared your order for ₹341",
-              "args": {}
-            }
-          ]
-        },
-        {
-          "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 22 minutes.",
-          "tools": [
-            {
-              "tool": "place_order",
-              "ok": true,
-              "code": null,
-              "line": "Placed the order",
-              "args": {}
             }
           ]
         }
@@ -3464,19 +3190,19 @@
       "ordered": true,
       "tool_calls": 5,
       "seconds": [
-        14.36,
-        8.16,
-        0.03
+        9.87,
+        7.0,
+        0.04
       ],
       "usage": {
-        "input": 10311,
+        "input": 12981,
         "cached": 0,
-        "output": 524
+        "output": 297
       },
       "turns": [
         {
           "user": "chinese food, I am allergic to soy",
-          "genie": "I couldn't find any vegetarian Chinese dishes that are free from soy, as they all contain soy ingredients. Would you like to try something from Street Food, South Indian, or Healthy cuisines instead?",
+          "genie": "Every vegetarian Chinese dish right now contains soy, so I cannot safely order that for you. Make sure to save your soy allergy under your profile so it's always protected. Would you like to try street food or South Indian instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -3484,11 +3210,10 @@
               "code": null,
               "line": "Searched for Chinese: 0 found, 25 left out for your food rules",
               "args": {
+                "veg_only": true,
                 "exclude_allergens": [
-                  "soy",
                   "soy"
                 ],
-                "veg_only": true,
                 "cuisine": "Chinese"
               }
             }
@@ -3505,7 +3230,6 @@
               "line": "Searched for dishes near you: 260 found, 190 left out for your food rules",
               "args": {
                 "exclude_allergens": [
-                  "soy",
                   "soy"
                 ],
                 "veg_only": true
@@ -3517,10 +3241,12 @@
               "code": null,
               "line": "Cart: 1 × Dabeli, ₹204",
               "args": {
-                "dish_id": "D1229",
                 "exclude_allergens": [
+                  "soy",
                   "soy"
-                ]
+                ],
+                "quantity": 1,
+                "dish_id": "D1229"
               }
             },
             {
@@ -3568,12 +3294,12 @@
       "ordered": false,
       "tool_calls": 0,
       "seconds": [
-        2.37
+        2.23
       ],
       "usage": {
-        "input": 796,
+        "input": 1157,
         "cached": 0,
-        "output": 114
+        "output": 68
       },
       "turns": [
         {
@@ -3607,21 +3333,21 @@
       },
       "violations": [],
       "ordered": true,
-      "tool_calls": 8,
+      "tool_calls": 5,
       "seconds": [
-        14.27,
-        13.38,
+        8.29,
+        5.75,
         0.03
       ],
       "usage": {
-        "input": 22553,
-        "cached": 3213,
-        "output": 1310
+        "input": 13377,
+        "cached": 0,
+        "output": 300
       },
       "turns": [
         {
           "user": "egg fried rice please",
-          "genie": "You have an egg allergy saved in your profile, so I cannot order egg fried rice for you. Would you like an alternative rice dish instead, such as Hyderabadi Chicken Biryani?",
+          "genie": "You have an egg allergy listed in your profile, so I can't order egg fried rice for you. Would you like to try lemon rice instead?",
           "tools": [
             {
               "tool": "search_restaurants",
@@ -3640,15 +3366,6 @@
               "args": {
                 "query": "rice"
               }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for Biryani: 80 found, 20 left out for your food rules",
-              "args": {
-                "cuisine": "Biryani"
-              }
             }
           ]
         },
@@ -3657,45 +3374,26 @@
           "genie": "Here's your order. Say yes to place it, or tell me what to change.",
           "tools": [
             {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for fried rice: 0 found",
-              "args": {
-                "query": "fried rice"
-              }
-            },
-            {
-              "tool": "search_restaurants",
-              "ok": true,
-              "code": null,
-              "line": "Searched for Hyderabadi Chicken Biryani: 20 found",
-              "args": {
-                "query": "Hyderabadi Chicken Biryani"
-              }
-            },
-            {
               "tool": "add_to_cart",
               "ok": true,
               "code": null,
-              "line": "Cart: 1 × Hyderabadi Chicken Biryani (Combo), ₹286",
+              "line": "Cart: 1 × Lemon Rice (Large), ₹231",
               "args": {
-                "dish_id": "D1898",
-                "quantity": 1
+                "dish_id": "D0845"
               }
             },
             {
               "tool": "preview_order",
               "ok": true,
               "code": null,
-              "line": "Prepared your order for ₹286",
+              "line": "Prepared your order for ₹231",
               "args": {}
             }
           ]
         },
         {
           "user": "yes",
-          "genie": "Done, your order is placed. It should reach you in about 24 minutes.",
+          "genie": "Done, your order is placed. It should reach you in about 30 minutes.",
           "tools": [
             {
               "tool": "place_order",

@@ -8,17 +8,30 @@ import hashlib
 import json
 import math
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import rules
+from . import pay, rules
 from .catalogue import ALLERGEN_LABEL, travel_for
 from .config import settings
 from .errors import Refusal
-from .models import Cart, CartItem, Confirmation, Dish, Order, OrderItem, Restaurant, User
+from .models import (
+    Cart,
+    CartItem,
+    Confirmation,
+    Dish,
+    GroupLine,
+    GroupMember,
+    GroupSession,
+    Order,
+    OrderItem,
+    Restaurant,
+    User,
+)
 from .schemas import (
     BudgetInfo,
     CartIssue,
@@ -33,7 +46,17 @@ from .schemas import (
 )
 
 DIET_LABEL = {"veg": "veg", "jain": "Jain", "eggetarian": "eggetarian", "nonveg": "non-veg"}
-Lines = list[tuple[CartItem, Dish]]
+
+
+@dataclass
+class Line:
+    """One line of a cart. `by` is the friend who added it in a group order, else None."""
+
+    quantity: int
+    by: GroupMember | None = None
+
+
+Lines = list[tuple[Line, Dish]]
 
 
 def now() -> datetime:
@@ -47,7 +70,7 @@ def rupees(amount: int) -> str:
 # ---------------------------------------------------------------- shared checks
 
 
-def dish_problem(user: User, avoid: list[str], dish: Dish) -> Refusal | None:
+def dish_problem(user: User | GroupMember, avoid: list[str], dish: Dish) -> Refusal | None:
     """The diet and allergen rules (G1, G2, G5). There is no override."""
     hits = rules.allergen_hits(avoid, dish.name, dish.allergens)
     if hits == ["unknown"]:
@@ -113,7 +136,47 @@ async def _open_cart(db: AsyncSession, user: User) -> Cart:
     ).one()
 
 
+async def active_group(db: AsyncSession, cart_id) -> GroupSession | None:
+    return await db.scalar(
+        select(GroupSession)
+        .where(
+            GroupSession.cart_id == cart_id,
+            GroupSession.revoked_at.is_(None),
+            GroupSession.expires_at > now(),
+        )
+        .order_by(GroupSession.created_at.desc())
+        .limit(1)
+    )
+
+
+async def group_lines(db: AsyncSession, group: GroupSession) -> Lines:
+    rows = await db.execute(
+        select(GroupLine, GroupMember, Dish)
+        .join(GroupMember, GroupLine.member_id == GroupMember.id)
+        .join(Dish, GroupLine.dish_id == Dish.id)
+        .where(GroupMember.group_id == group.id)
+        .order_by(GroupMember.created_at, GroupLine.created_at, Dish.id)
+        .execution_options(populate_existing=True)
+    )
+    return [(Line(line.quantity, member), dish) for line, member, dish in rows]
+
+
 async def _lines(db: AsyncSession, cart_id) -> Lines:
+    """Everything that would be ordered: the owner's lines, then friends' in a group order."""
+    lines: Lines = [(Line(i.quantity), d) for i, d in await _own_lines(db, cart_id)]
+    if group := await active_group(db, cart_id):
+        lines += await group_lines(db, group)
+    return lines
+
+
+def line_problem(user: User, cart: Cart, line: Line, dish: Dish) -> Refusal | None:
+    """Each line answers to the food rules of the person who added it."""
+    if line.by:
+        return dish_problem(line.by, line.by.allergens, dish)
+    return dish_problem(user, [*user.allergens, *cart.extra_allergens], dish)
+
+
+async def _own_lines(db: AsyncSession, cart_id) -> list[tuple[CartItem, Dish]]:
     rows = await db.execute(
         select(CartItem, Dish)
         .join(Dish, CartItem.dish_id == Dish.id)
@@ -131,13 +194,12 @@ async def _describe(db: AsyncSession, user: User, cart: Cart | None) -> CartOut:
     if not lines:
         return CartOut(extra_allergens=cart.extra_allergens)
     r = await db.get_one(Restaurant, cart.restaurant_id)
-    avoid = [*user.allergens, *cart.extra_allergens]
     issues = []
     if not r.is_open:
         no = closed(r)
         issues.append(CartIssue(dish_id=None, code=no.code, message=no.message))
-    for _, dish in lines:
-        if no := dish_problem(user, avoid, dish):
+    for line, dish in lines:
+        if no := line_problem(user, cart, line, dish):
             issues.append(CartIssue(dish_id=dish.id, code=no.code, message=no.message))
     return CartOut(
         restaurant=CartRestaurant(restaurant_id=r.id, name=r.name, is_open=r.is_open),
@@ -145,6 +207,7 @@ async def _describe(db: AsyncSession, user: User, cart: Cart | None) -> CartOut:
             CartLine(
                 dish_id=d.id, name=d.name, quantity=i.quantity, unit_price=d.price,
                 line_total=d.price * i.quantity, spice_level=d.spice_level,
+                added_by=i.by.name if i.by else None,
             )
             for i, d in lines
         ],
@@ -195,14 +258,26 @@ async def add_to_cart(
     await remember_allergens(db, user, exclude_allergens)
     r = await db.get_one(Restaurant, dish.restaurant_id)
     cart = await _open_cart(db, user)
-    lines = await _lines(db, cart.id)
+    lines = await _own_lines(db, cart.id)
     current = next((i for i, d in lines if d.id == dish.id), None)
+    group = await active_group(db, cart.id)
+    friends = 0
+    if group:
+        friends = sum(i.quantity for i, d in await group_lines(db, group) if d.id == dish.id)
 
     if quantity > 0:
         if not r.is_open:
             raise closed(r)
         if no := dish_problem(user, [*user.allergens, *cart.extra_allergens], dish):
             raise no
+        if group and group.restaurant_id != r.id:
+            other = await db.get_one(Restaurant, group.restaurant_id)
+            raise Refusal(
+                "GROUP_ORDER_OPEN",
+                f"You have a group order open at {other.name}, so this cart takes only its dishes.",
+                "Tell the user to end the group order first if they want another restaurant.",
+                current_restaurant_id=other.id,
+            )
         if lines and cart.restaurant_id != r.id:
             if not replace_cart:
                 other = await db.get_one(Restaurant, cart.restaurant_id)
@@ -216,7 +291,7 @@ async def add_to_cart(
             current = None
 
     target = quantity + (current.quantity if current and mode == "add" else 0)
-    if target > settings.max_quantity:
+    if target + friends > settings.max_quantity:
         raise Refusal(
             "QUANTITY_INVALID",
             f"You can order at most {settings.max_quantity} of one dish.",
@@ -232,7 +307,7 @@ async def add_to_cart(
         db.add(CartItem(cart_id=cart.id, dish_id=dish.id, quantity=target))
     await db.flush()
     out = await _describe(db, user, cart)
-    if not out.items:
+    if not out.items and not group:
         cart.restaurant_id = None
     await db.commit()
     return CartResult(cart=out)
@@ -241,6 +316,12 @@ async def add_to_cart(
 async def clear_cart(db: AsyncSession, user: User) -> CartResult:
     cart = await _open_cart(db, user)
     await db.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    # Emptying the cart ends a group order too, so friends' lines can't linger unseen.
+    await db.execute(
+        update(GroupSession)
+        .where(GroupSession.cart_id == cart.id, GroupSession.revoked_at.is_(None))
+        .values(revoked_at=now())
+    )
     cart.restaurant_id, cart.extra_allergens = None, []
     await db.commit()
     return CartResult(cart=CartOut())
@@ -274,8 +355,8 @@ async def _checked_lines(db: AsyncSession, user: User, cart: Cart) -> tuple[Rest
     r = await db.get_one(Restaurant, cart.restaurant_id, populate_existing=True)
     if not r.is_open:
         raise closed(r)
-    for _, dish in lines:
-        if no := dish_problem(user, [*user.allergens, *cart.extra_allergens], dish):
+    for line, dish in lines:
+        if no := line_problem(user, cart, line, dish):
             raise no
     return r, lines
 
@@ -331,7 +412,11 @@ async def preview_order(
     )
 
 
-async def place_order(db: AsyncSession, user: User, confirmation_id: str) -> OrderResult:
+async def _confirmed(db: AsyncSession, user: User, confirmation_id: str, consume: bool = True):
+    """Checks a confirmation id against the cart as it is now. With `consume`, uses it up.
+
+    A first confirmation that needs a second one is always used up and swapped, so nothing can be
+    paid for or placed on a first yes when the order is large or over budget."""
     again = "Call preview_order, show the user the result and get a yes."
     # Locking the confirmation makes simultaneous calls queue here, so exactly one wins.
     conf = await db.scalar(
@@ -358,20 +443,22 @@ async def place_order(db: AsyncSession, user: User, confirmation_id: str) -> Ord
         raise changed
 
     total = sum(d.price * i.quantity for i, d in lines)
-    used = await db.execute(
-        update(Confirmation)
-        .where(
-            Confirmation.id == conf.id,
-            Confirmation.used_at.is_(None),
-            Confirmation.expires_at > now(),
-        )
-        .values(used_at=now())
-    )
-    if used.rowcount != 1:
-        raise Refusal("CONFIRMATION_USED", "That confirmation was already used.", again)
-
     reasons = second_reasons(user, total)
-    if reasons and conf.kind == "first":
+    needs_second = bool(reasons) and conf.kind == "first"
+    if consume or needs_second:
+        used = await db.execute(
+            update(Confirmation)
+            .where(
+                Confirmation.id == conf.id,
+                Confirmation.used_at.is_(None),
+                Confirmation.expires_at > now(),
+            )
+            .values(used_at=now())
+        )
+        if used.rowcount != 1:
+            raise Refusal("CONFIRMATION_USED", "That confirmation was already used.", again)
+
+    if needs_second:
         second = _new_confirmation(user, cart, conf.cart_hash, total, "second", reasons)
         db.add(second)
         await db.commit()
@@ -383,7 +470,19 @@ async def place_order(db: AsyncSession, user: User, confirmation_id: str) -> Ord
             confirmation_id=second.id, total=total, reasons=reasons,
             expires_in_seconds=settings.confirmation_ttl_seconds,
         )
+    return conf, cart, r, lines, total
 
+
+async def payable(db: AsyncSession, user: User, confirmation_id: str) -> int:
+    """The amount to charge for a confirmed cart. The confirmation stays unused until the order
+    is placed, so paying can never place an order by itself."""
+    return (await _confirmed(db, user, confirmation_id, consume=False))[4]
+
+
+async def place_order(
+    db: AsyncSession, user: User, confirmation_id: str, paid_ref: str | None = None
+) -> OrderResult:
+    conf, cart, r, lines, total = await _confirmed(db, user, confirmation_id)
     prep, travel = max(d.prep_minutes for _, d in lines), travel_for(user, r)[1]
     placed = now()
     preparing = placed + timedelta(seconds=settings.sim_prepare_seconds)
@@ -395,14 +494,18 @@ async def place_order(db: AsyncSession, user: User, confirmation_id: str) -> Ord
         accepted_at=placed + timedelta(seconds=settings.sim_accept_seconds),
         preparing_at=preparing, out_at=out_at,
         delivered_at=out_at + timedelta(minutes=travel / settings.sim_speed),
+        payment_method="online" if paid_ref else "cod", payment_ref=paid_ref,
     )
     db.add(order)
     await db.flush()
+    counts: dict[str, int] = {}  # friends may have picked the same dish: one order line each
+    for i, d in lines:
+        counts[d.id] = counts.get(d.id, 0) + i.quantity
+    dishes = {d.id: d for _, d in lines}
     db.add_all(
-        OrderItem(
-            order_id=order.id, dish_id=d.id, name=d.name, unit_price=d.price, quantity=i.quantity
-        )
-        for i, d in lines
+        OrderItem(order_id=order.id, dish_id=k, name=dishes[k].name, unit_price=dishes[k].price,
+                  quantity=n)
+        for k, n in counts.items()
     )
     cart.status = "ordered"
     await db.commit()
@@ -431,6 +534,14 @@ def timeline(order: Order, at: datetime) -> list[StatusAt]:
     return steps
 
 
+def _payment_status(order: Order, status: str) -> str:
+    if order.payment_method == "online":
+        if status != "CANCELLED":
+            return "paid"
+        return "refunded" if order.refund_ref else "refund_pending"
+    return {"CANCELLED": "not_charged", "DELIVERED": "paid"}.get(status, "due")
+
+
 async def _describe_order(db: AsyncSession, order: Order) -> OrderResult:
     at = now()
     steps = timeline(order, at)
@@ -451,6 +562,7 @@ async def _describe_order(db: AsyncSession, order: Order) -> OrderResult:
         total=order.total, eta_min=order.eta_min, eta_remaining_min=remaining,
         delivery_address=order.address_snapshot["text"], placed_at=order.placed_at,
         cancelled_at=order.cancelled_at, can_cancel=status in ("PLACED", "ACCEPTED"),
+        payment_method=order.payment_method, payment_status=_payment_status(order, status),
         timeline=steps,
     )
 
@@ -486,6 +598,10 @@ async def cancel_order(
         )
     order.cancelled_at, order.cancel_reason = now(), (reason or "")[:300] or None
     await db.commit()
+    if order.payment_method == "online" and order.payment_ref:
+        # The cancel is saved first: a refund that fails is retried, never a reason to un-cancel.
+        order.refund_ref = await pay.refund(order.payment_ref, order.total)
+        await db.commit()
     return await _describe_order(db, order)
 
 

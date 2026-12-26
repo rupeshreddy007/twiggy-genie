@@ -161,6 +161,17 @@ async def test_preview_happens_even_if_the_model_forgets(talk):
         assert "preview" in say.types
 
 
+async def test_what_they_asked_for_is_applied_and_checked_by_code(talk):
+    async with talk() as say:
+        # The model searches with no limits and tries to add a spicy dosa as a "light" dish.
+        await say("a light lunch, fast", {"style": "light", "max_minutes": 30},
+                  [("search_restaurants", {})], [("add_to_cart", {"dish_id": "D0001"})],
+                  "Nothing light yet. Shall I look again?")
+        search = next(e for e in say.events if e.get("tool") == "search_restaurants" and "args" in e)
+        assert search["args"]["style"] == "light" and search["args"]["max_eta_min"] == 30
+        assert "preview" not in say.types and "cart" not in say.types
+
+
 async def test_stated_limit_is_applied_even_if_the_model_forgets(talk):
     async with talk() as say:
         await say("dosa under 300", {"dish": "dosa", "max_total": 300},
@@ -225,7 +236,7 @@ async def test_runaway_model_is_stopped(talk):
 
 async def test_endless_searching_still_ends_in_an_answer(talk):
     async with talk() as say:
-        searches = [[("search_restaurants", {"query": "zzz"})]] * 5
+        searches = [[("search_restaurants", {"query": f"zzz{n}"})] for n in range(5)]
         await say("dessert please", {"dish": "dessert"}, *searches, "No desserts nearby, sorry.")
         assert say.text == "No desserts nearby, sorry."
         assert say.types.count("tool_result") == 5
@@ -236,8 +247,15 @@ async def test_endless_searching_still_ends_in_an_answer(talk):
 
 async def test_parallel_searches_cannot_pass_the_limit(talk):
     async with talk() as say:
-        await say("x", {"dish": "x"}, [("search_restaurants", {"query": "zzz"})] * 7, "Nothing found.")
+        await say("x", {"dish": "x"}, [("search_restaurants", {"query": f"zzz{n}"}) for n in range(7)],
+                  "Nothing found.")
         assert say.types.count("tool_result") == 5 and say.text == "Nothing found."
+
+
+async def test_the_same_search_is_not_run_twice(talk):
+    async with talk() as say:
+        await say("x", {"dish": "x"}, *[[("search_restaurants", {"query": "zzz"})]] * 3, "Nothing.")
+        assert say.types.count("tool_result") == 1 and say.text == "Nothing."
 
 
 async def test_add_and_preview_in_one_step(talk):

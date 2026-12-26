@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { allergenName, api, ApiError, type Cart, CUISINES, type Dish, type Order, type Preview, type Restaurant, rs, why } from "@/lib/api";
+import { allergenName, api, ApiError, type Cart, CUISINES, type Dish, mine, payLine, type PayOptions, type Order, type Preview, type Restaurant, rs, why } from "@/lib/api";
 import { type Group, photo, sizeName } from "@/lib/dishes";
 import { Icon, Sheet, Stepper } from "./ui";
 
@@ -16,7 +16,7 @@ export const VegMark = ({ kind }: { kind: string }) => <span className={`veg ${k
 /** "Add" until the dish is in the cart, then a stepper. */
 export function AddButton({ dish, cart, onAdd }: { dish: { dish_id: string; name: string }; cart: Cart | null; onAdd: AddDish }) {
   const [busy, setBusy] = useState(false);
-  const count = cart?.items.find((i) => i.dish_id === dish.dish_id)?.quantity ?? 0;
+  const count = mine(cart, dish.dish_id);
   if (count) return <Stepper value={count} name={dish.name} onChange={(n) => onAdd(dish, n, "set")} />;
   return (
     <button className="add" disabled={busy} aria-label={`Add ${dish.name}`}
@@ -30,7 +30,7 @@ const facts = (d: Dish) => [heat(d.spice_level), d.jain_ok && "Jain", d.allergen
 export function DishRow({ group, from, cart, onAdd, onChoose, closed }: { group: Group; from?: string; cart: Cart | null; onAdd: AddDish; onChoose?: () => void; closed?: boolean }) {
   const d = group.best;
   const several = group.options.length > 1;
-  const inCart = group.options.reduce((n, o) => n + (cart?.items.find((i) => i.dish_id === o.dish_id)?.quantity ?? 0), 0);
+  const inCart = group.options.reduce((n, o) => n + mine(cart, o.dish_id), 0);
   return (
     <article className="dish" data-dishes={group.options.map((o) => o.dish_id).join(" ")}>
       <div className="about">
@@ -135,8 +135,10 @@ const REASON: Record<string, string> = { HIGH_VALUE: "above ₹2,000", OVER_BUDG
 export const reasons = (r: string[]) => r.map((x) => REASON[x] ?? x).join(" and ");
 
 /** The one card everybody confirms from, whether Genie or the cart opened it. */
-export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline }: {
+export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline, online, onPayOnline, children }: {
   preview: Preview; second?: string[] | null; live: boolean; busy: boolean; onConfirm: () => void; onDecline: () => void;
+  /** True when this confirm pays online; onPayOnline offers that as another way. */
+  online?: boolean; onPayOnline?: () => void; children?: React.ReactNode;
 }) {
   return (
     <div className={`card stack rise${live ? " approve" : ""}`}>
@@ -157,9 +159,11 @@ export function PreviewCard({ preview, second, live, busy, onConfirm, onDecline 
           {second ? <p className="warn" role="alert">Please confirm once more: {rs(preview.total)} is {reasons(second)}.</p>
             : preview.requires_second_confirmation && <p className="warn">This is {reasons(preview.second_confirmation_reasons)}, so you will be asked twice.</p>}
           <div className="row small"><span className="tick"><Icon name="check" size={12} /></span>Checked against your food rules</div>
+          {children ?? <div className="between small"><span className="mut">Payment</span><span>Pay the rider, cash or UPI</span></div>}
           <button className="primary between" disabled={busy} onClick={onConfirm}>
-            <span>{second ? "Yes, order it" : "Confirm order"}</span><span>{rs(preview.total)}</span>
+            <span>{online ? (second ? "Yes, pay and order" : "Pay and order") : second ? "Yes, order it" : "Confirm order"}</span><span>{rs(preview.total)}</span>
           </button>
+          {onPayOnline && <button className="pill" disabled={busy} onClick={onPayOnline}>Pay online instead</button>}
           <button className="pill" disabled={busy} onClick={onDecline}>Not yet</button>
           <p className="mut small" style={{ textAlign: "center" }}>Nothing is ordered until you confirm.</p>
         </>
@@ -180,11 +184,11 @@ export function CartPanel({ cart, onSet, onReview }: { cart: Cart | null; onSet:
   return (
     <div className="stack" data-spot="cart">
       <p className="mut small">{cart.restaurant?.name} · about {cart.eta_min} min</p>
-      {cart.items.map((i) => (
-        <div key={i.dish_id} className="row">
+      {cart.items.map((i, n) => (
+        <div key={`${i.dish_id} ${n}`} className="row">
           <img className="thumb" src={photo(i.name)} alt="" />
-          <div style={{ flex: 1, minWidth: 0 }}><b className="small" style={{ display: "block" }}>{i.name}</b><span className="mut small">{rs(i.line_total)}</span></div>
-          <Stepper value={i.quantity} name={i.name} onChange={(n) => onSet(i, n, "set")} />
+          <div style={{ flex: 1, minWidth: 0 }}><b className="small" style={{ display: "block" }}>{i.name}</b><span className="mut small">{rs(i.line_total)}{i.added_by && ` · added by ${i.added_by}`}</span></div>
+          {i.added_by ? <b className="small" style={{ minWidth: 40, textAlign: "center" }}>× {i.quantity}</b> : <Stepper value={i.quantity} name={i.name} onChange={(n) => onSet(i, n, "set")} />}
         </div>
       ))}
       {cart.issues.map((i) => <p key={i.code + i.dish_id} className="err">{i.message}</p>)}
@@ -196,41 +200,95 @@ export function CartPanel({ cart, onSet, onReview }: { cart: Cart | null; onSet:
 }
 
 /** Preview and confirm for carts built by hand. Same server rules as Genie's path. */
-export function Checkout({ onClose, onPlaced }: { onClose: () => void; onPlaced: (o: Order) => void }) {
+type Razorpay = new (options: object) => { open: () => void; on: (event: string, then: (e: { error?: { description?: string } }) => void) => void };
+/** Loads the payment provider's checkout the first time it is needed. */
+function checkoutScript(): Promise<Razorpay> {
+  const w = window as unknown as { Razorpay?: Razorpay };
+  if (w.Razorpay) return Promise.resolve(w.Razorpay);
+  return new Promise((done, fail) => {
+    const tag = document.createElement("script");
+    tag.src = "https://checkout.razorpay.com/v1/checkout.js";
+    tag.onload = () => (w.Razorpay ? done(w.Razorpay) : fail(new Error("Online payment didn't load. Pay on delivery, or try again.")));
+    tag.onerror = () => fail(new Error("Online payment didn't load. Pay on delivery, or try again."));
+    document.head.append(tag);
+  });
+}
+
+export function Checkout({ onClose, onPlaced, startOnline }: { onClose: () => void; onPlaced: (o: Order) => void; startOnline?: boolean }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [id, setId] = useState("");
   const [second, setSecond] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<PayOptions | null>(null);
+  const [method, setMethod] = useState<"cod" | "online">("cod");
 
   useEffect(() => {
     api<Preview>("orders/preview", "POST", {}).then(
       (p) => { setPreview(p); setId(p.confirmation_id!); },
       (e) => setError(e.message),
     );
-  }, []);
+    api<PayOptions>("pay").then((o) => { setOptions(o); if (o.online && startOnline) setMethod("online"); }).catch(() => {});
+  }, [startOnline]);
 
+  /** A refusal either asks for the second yes, or ends this preview. */
+  function refused(e: unknown) {
+    const no = e as ApiError;
+    if (no.code === "SECOND_CONFIRMATION_REQUIRED") {
+      setId(no.details.confirmation_id as string);
+      setSecond(no.details.reasons as string[]);
+    } else if (no.code === "PAYMENT_UNAVAILABLE") {
+      setError(no.message);
+      setMethod("cod");
+    } else {
+      setError(no.message);
+      setPreview(null);
+    }
+    setBusy(false);
+  }
   async function confirm() {
     setBusy(true);
     setError("");
     try {
-      onPlaced(await api<Order>("orders", "POST", { confirmation_id: id }));
-    } catch (e) {
-      const no = e as ApiError;
-      if (no.code === "SECOND_CONFIRMATION_REQUIRED") {
-        setId(no.details.confirmation_id as string);
-        setSecond(no.details.reasons as string[]);
-      } else {
-        setError(no.message);
-        setPreview(null);
-      }
-      setBusy(false);
-    }
+      if (method === "cod") return onPlaced(await api<Order>("orders", "POST", { confirmation_id: id }));
+      // Online: the server checks the confirmation, the provider takes the money, and only
+      // then is the order placed, with the provider's signature as proof.
+      const start = await api<{ order_id: string; amount: number; currency: string; key_id: string }>("payments", "POST", { confirmation_id: id });
+      const Pay = await checkoutScript();
+      const sheet = new Pay({
+        key: start.key_id, order_id: start.order_id, amount: start.amount, currency: start.currency,
+        name: "Twiggy", description: preview?.cart.restaurant?.name, theme: { color: "#c41255" },
+        modal: { ondismiss: () => setBusy(false) },
+        handler: async (paid: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          try {
+            onPlaced(await api<Order>("orders", "POST", {
+              confirmation_id: id,
+              payment: { order_id: paid.razorpay_order_id, payment_id: paid.razorpay_payment_id, signature: paid.razorpay_signature },
+            }));
+          } catch (e) { refused(e); }
+        },
+      });
+      sheet.on("payment.failed", (e) => { setError(e.error?.description ?? "The payment didn't go through. Nothing was ordered."); setBusy(false); });
+      sheet.open();
+    } catch (e) { refused(e); }
   }
   return (
     <Sheet title="Check your order" onClose={onClose}>
       {error && <p className="err" role="alert">{error}</p>}
-      {preview && <PreviewCard preview={preview} second={second} live busy={busy} onConfirm={confirm} onDecline={onClose} />}
+      {preview && (
+        <PreviewCard preview={preview} second={second} live busy={busy} online={method === "online"} onConfirm={confirm} onDecline={onClose}>
+          {options?.online ? (
+            <div role="radiogroup" aria-label="How to pay" className="stack" style={{ gap: 8 }}>
+              <span className="mut small">How to pay</span>
+              {([["cod", "Pay on delivery", "Cash or UPI to the rider"], ["online", "Pay online now", "UPI, card or netbanking, through Razorpay"]] as const).map(([k, name, how]) => (
+                <button key={k} type="button" role="radio" aria-checked={method === k} className={`payway${method === k ? " on" : ""}`} disabled={busy} onClick={() => setMethod(k)}>
+                  <i /><span><b>{name}</b><span className="mut small" style={{ display: "block" }}>{how}</span></span>
+                </button>
+              ))}
+            </div>
+          ) : undefined}
+        </PreviewCard>
+      )}
     </Sheet>
   );
 }
@@ -304,6 +362,7 @@ export function Tracker({ order: initial, onChange }: { order: Order; onChange?:
         </ol>
       )}
       <div className="small">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</div>
+      <div className="row small" data-pay={order.payment_status}><Icon name="bag" size={16} /><span>{payLine(order)}</span></div>
       {error && <p className="err" role="alert">{error}</p>}
       {order.can_cancel && (
         <button className="pill" onClick={async () => {

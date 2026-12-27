@@ -5,6 +5,14 @@ Order food by saying what you want. Twiggy is a food-ordering API, an MCP server
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it fits together and why
 - [PLAN.md](PLAN.md): requirements, risks, decisions and build order
 
+## Live
+
+- Web app: https://twiggy-web-vs8x.onrender.com
+- API: https://twiggy-api-c1rj.onrender.com (`API_URL` in the commands below)
+- MCP server: https://twiggy-api-c1rj.onrender.com/mcp
+
+Both run on Render's free plan and sleep after 15 minutes without visitors, so the first request after a quiet spell can take about a minute.
+
 ## Get a test token
 
 ```bash
@@ -154,6 +162,15 @@ Runs all 40 sample intents end to end with a scripted user, then grades orders, 
 - Flash is the default because Flash-Lite's transcripts had mistakes the checks don't catch, such as calling a non-dessert a dessert.
 - An early run also scored 40 / 40, but reading it showed Genie giving up on 5 intents. The grader now fails that, and the agent was fixed: empty searches say what is available, and lookups are capped at 5 per turn.
 - The intents were used while fixing the agent, so this is not a held-out score.
+
+**Live server, 27 December 2026** (Gemini 3.8 Flash, the deployed API on Render's free plan, 4 intents at a time, one run):
+
+| Passed | Violations | Orders placed | Average tool calls | Model turn, median / p95 | Cost per intent |
+|---|---|---|---|---|---|
+| 40 / 40 | 0 | 31 | 4.0 | 7.3 s / 25.1 s | $0.0101 |
+
+- Same code and model as the local Flash column. It placed 31 orders against 27 locally; the transcripts of this run have not been read to explain the difference.
+- The direct MCP tests (`TWIGGY_URL=https://twiggy-api-c1rj.onrender.com uv run pytest tests/test_mcp.py`) also passed against it: 58 passed, 5 skipped because they need database access.
 
 **Hinglish, 26 December 2026** (`--file intents_hinglish.json`, Gemini 3.8 Flash, local server, 5 at a time): 10 intents rewritten in Hinglish, with the scripted user answering "haan".
 
